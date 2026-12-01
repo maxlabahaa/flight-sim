@@ -50,6 +50,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #yoke::before,#yoke::after{content:"";position:absolute;background:rgba(255,255,255,.25)}
 #yoke::before{left:69px;top:10px;width:1px;height:120px}#yoke::after{top:69px;left:10px;height:1px;width:120px}
 #yokeDot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px rgba(0,0,0,.6)}
+h3.grp{font-family:var(--f-display);font-size:14px;font-weight:600;color:var(--text);margin:12px 0 6px}
+.cards.small{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.cards.small .card{padding:9px 12px}.cards.small .card .t{font-size:16px}
+.livs{max-height:200px;overflow-y:auto;padding:2px}
 input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;padding:0}
 #rateBadge{left:50%;top:56px;transform:translateX(-50%);font-size:15px;font-weight:700;color:var(--warn);letter-spacing:.1em}
 .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(5,10,18,.55);overflow-y:auto;padding:20px 16px}
@@ -152,12 +156,12 @@ kbd{font-family:var(--f-display);background:rgba(255,255,255,.08);border:1px sol
       <button class="chip" data-src="fg" aria-pressed="true">Real aircraft + airline liveries</button>
       <button class="chip" data-src="anim" aria-pressed="false">Animated models (moving flaps &amp; spoilers)</button>
     </div>
-    <div id="fgPanel" style="margin-top:12px">
-      <div class="fields">
-        <label class="q" for="fgType">Aircraft <select id="fgType"></select></label>
-        <label class="q" for="fgVar">Version <select id="fgVar"></select></label>
-        <label class="q" for="fgLiv">Livery <select id="fgLiv"></select></label>
-      </div>
+    <div id="fgPanel" style="margin-top:6px">
+      <div id="fgCards"></div>
+      <div id="fgVarWrap" hidden><h2>Version</h2><div class="chips" id="fgVars"></div></div>
+      <h2>Livery <span id="fgLivCount" class="dim" style="text-transform:none;letter-spacing:0"></span></h2>
+      <input id="fgLivSearch" placeholder="Search airline…" aria-label="Search liveries" autocomplete="off" style="width:220px;margin-bottom:8px">
+      <div class="chips livs" id="fgLivs"></div>
       <p class="note" id="fgNote">Models and liveries from the FlightGear project. On these, the gear goes up and down but flaps and spoilers don't move.</p>
     </div>
     <div class="cards" id="planes" hidden></div>
@@ -1340,31 +1344,50 @@ function renderMenu(){
   $('livery').innerHTML=DEF[selPlane].liveries.map((l,i)=>`<option value="${i}"${i===selLivery?' selected':''}>${l.n}</option>`).join('');
 }
 $('livery').onchange=e=>{selLivery=+e.target.value;};
-let src='fg';const fgSel={entry:null,acs:[],info:null,token:0};
+let src='fg';const fgSel={i:Math.max(0,FG_CAT.findIndex(c=>c.dir==='A320')),entry:null,acs:[],vi:0,li:0,info:null,token:0};
 function setSrc(s){src=s;$('srcChips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.src===s)));
   $('fgPanel').hidden=s!=='fg';$('planes').hidden=s==='fg';$('livWrap').hidden=s==='fg';}
 $('srcChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
-$('fgType').innerHTML=FG_CAT.map((c,i)=>`<option value="${i}"${c.dir==='A320'?' selected':''}>${esc(c.n)}</option>`).join('');
+const fgCat=c=>c.ph==='fighter'?'Military jets':c.ph==='trainer'?'Propeller planes':'Airliners';
+function renderFgCards(){
+  const groups={};FG_CAT.forEach((c,i)=>{(groups[fgCat(c)]=groups[fgCat(c)]||[]).push(i);});
+  $('fgCards').innerHTML=Object.entries(groups).map(([g,ids])=>`<h3 class="grp">${g}</h3><div class="cards small">${ids.map(i=>`<button class="card" data-i="${i}" aria-pressed="${i===fgSel.i}"><span class="t">${esc(FG_CAT[i].n)}</span></button>`).join('')}</div>`).join('');
+  $('fgCards').querySelectorAll('.card').forEach(b=>b.onclick=()=>{if(+b.dataset.i===fgSel.i)return;fgSel.i=+b.dataset.i;
+    $('fgCards').querySelectorAll('.card').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fgPickType();});
+}
+function renderFgLiveries(){
+  const box=$('fgLivs'),info=fgSel.info;
+  if(!info){box.innerHTML='<span class="note">Loading liveries…</span>';$('fgLivCount').textContent='';return;}
+  const q=$('fgLivSearch').value.trim().toLowerCase();
+  box.innerHTML=info.liveries.map((l,i)=>(!q||l.n.toLowerCase().includes(q))?`<button class="chip" data-l="${i}" aria-pressed="${i===fgSel.li}">${esc(l.n)}</button>`:'').join('')||'<span class="note">No airline matches.</span>';
+  $('fgLivCount').textContent='· '+info.liveries.length+' available · selected: '+info.liveries[fgSel.li].n;
+  const selC=box.querySelector('[aria-pressed="true"]');if(selC&&!q)box.scrollTop=Math.max(0,selC.offsetTop-box.offsetTop-50);
+  box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{fgSel.li=+b.dataset.l;box.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    $('fgLivCount').textContent='· '+info.liveries.length+' available · selected: '+info.liveries[fgSel.li].n;});
+}
+$('fgLivSearch').addEventListener('input',renderFgLiveries);
+function renderFgVars(){
+  const w=$('fgVarWrap');w.hidden=fgSel.acs.length<2;
+  $('fgVars').innerHTML=fgSel.acs.map((f,i)=>`<button class="chip" data-v="${i}" aria-pressed="${i===fgSel.vi}">${esc(f.split('/').pop().replace(/\.ac$/i,''))}</button>`).join('');
+  $('fgVars').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{fgSel.vi=+b.dataset.v;renderFgVars();fgPickVar();});
+}
 async function fgPickType(){
-  const tok=++fgSel.token,e=FG_CAT[+$('fgType').value];fgSel.entry=e;fgSel.info=null;
-  $('fgVar').innerHTML='<option>Loading…</option>';$('fgLiv').innerHTML='<option>Loading…</option>';$('fgNote').textContent='Loading versions and liveries from FlightGear…';
+  const tok=++fgSel.token,e=FG_CAT[fgSel.i];fgSel.entry=e;fgSel.info=null;fgSel.acs=[];fgSel.vi=0;renderFgVars();renderFgLiveries();
+  $('fgNote').textContent='Loading versions and liveries from FlightGear…';
   try{const files=await fgTree(e.dir);if(tok!==fgSel.token)return;
     let acs=files.filter(f=>/\/Models\/[^/]+\.ac$/i.test(f));const good=acs.filter(f=>!/shadow|lod|fallback/i.test(f.split('/').pop()));if(good.length)acs=good;
-    if(!acs.length)throw new Error('none');fgSel.acs=acs;
-    $('fgVar').innerHTML=acs.map((f,i)=>`<option value="${i}">${esc(f.split('/').pop().replace(/\.ac$/i,''))}</option>`).join('');
+    if(!acs.length)throw new Error('none');fgSel.acs=acs;renderFgVars();
     await fgPickVar();
-  }catch(err){if(tok===fgSel.token){$('fgNote').textContent='Could not load this aircraft from FlightGear (gitlab.com may be blocked or busy). Try another, or use the animated models.';$('fgVar').innerHTML='';$('fgLiv').innerHTML='';}}
+  }catch(err){if(tok===fgSel.token){$('fgNote').textContent='Could not load this aircraft from FlightGear (gitlab.com may be blocked or busy). Try another, or use the animated models.';$('fgLivs').innerHTML='';}}
 }
 async function fgPickVar(){
-  const tok=++fgSel.token,e=fgSel.entry,path=fgSel.acs[+$('fgVar').value||0];fgSel.info=null;$('fgLiv').innerHTML='<option>Loading…</option>';
+  const tok=++fgSel.token,e=fgSel.entry,path=fgSel.acs[fgSel.vi]||fgSel.acs[0];fgSel.info=null;renderFgLiveries();
   try{const info=await fgInfo(e.dir,path);if(tok!==fgSel.token)return;fgSel.info=info;fgSel.path=path;
-    let pref=info.liveries.findIndex(l=>/^(SAS|Norwegian)$/i.test(l.n));if(pref<0)pref=0;
-    $('fgLiv').innerHTML=info.liveries.map((l,i)=>`<option value="${i}"${i===pref?' selected':''}>${esc(l.n)}</option>`).join('');
-    $('fgNote').textContent=info.liveries.length+' liver'+(info.liveries.length===1?'y':'ies')+' available. Models from the FlightGear project: the gear goes up and down, but flaps and spoilers don\'t move on these.';
-  }catch(err){if(tok===fgSel.token){$('fgNote').textContent='Could not load this version. Try another one.';$('fgLiv').innerHTML='';}}
+    let pref=info.liveries.findIndex(l=>/^(SAS|Norwegian)$/i.test(l.n));fgSel.li=pref<0?0:pref;$('fgLivSearch').value='';renderFgLiveries();
+    $('fgNote').textContent='Models from the FlightGear project: the gear goes up and down, but flaps and spoilers don\'t move on these.';
+  }catch(err){if(tok===fgSel.token){$('fgNote').textContent='Could not load this version. Try another one.';$('fgLivs').innerHTML='';}}
 }
-$('fgType').onchange=fgPickType;$('fgVar').onchange=fgPickVar;
-fgPickType();
+renderFgCards();fgPickType();
 const COORD_RE=/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/;
 function fillRunways(){
   const v=$('apt').value.trim().toUpperCase(),sel=$('rwy');
@@ -1409,7 +1432,7 @@ async function startFlight(){
   let pKey=selPlane,pLiv=selLivery;
   if(src==='fg'){
     if(!fgSel.info){loading=false;$('loading').hidden=true;$('fly').disabled=false;err.textContent='The aircraft is still loading, or failed to load. Pick it again or use the animated models.';return;}
-    const liv=fgSel.info.liveries[+$('fgLiv').value||0],key='fg:'+fgSel.path+':'+liv.id;
+    const liv=fgSel.info.liveries[fgSel.li]||fgSel.info.liveries[0],key='fg:'+fgSel.path+':'+liv.id;
     if(!DEF[key]){$('loadMsg').textContent='Downloading the '+fgSel.entry.n+' in '+liv.n+' colours…';
       try{const md=await fgBuild(fgSel.entry,fgSel.info,liv);DEF[key]=fgDef(fgSel.entry,md,liv.n);}
       catch(e2){loading=false;$('loading').hidden=true;$('fly').disabled=false;err.textContent='Could not download that aircraft from FlightGear. Try another, or use the animated models.';return;}}
