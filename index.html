@@ -762,12 +762,11 @@ const FG_CAT=[
   {dir:'f-14b',n:'F-14 Tomcat',c:ML,ph:'fighter',m:25000,T:152000,AB:250000},{dir:'F-4',n:'F-4 Phantom',c:ML,ph:'fighter',m:20000,T:106000,AB:160000},{dir:'eurofighter',n:'Eurofighter Typhoon',c:ML,ph:'fighter',m:15000,T:120000,AB:180000},
   {dir:'JA37',n:'Saab Viggen',c:ML,ph:'fighter',m:15000,T:72000,AB:125000},{dir:'Mirage2000',n:'Mirage 2000',c:ML,ph:'fighter',m:10000,T:64000,AB:95000},{dir:'MiG-21bis',n:'MiG-21',c:ML,ph:'fighter',m:8000,T:40000,AB:70000},
   {dir:'Lightning',n:'EE Lightning',c:ML,ph:'fighter',m:14000,T:112000,AB:145000},{dir:'Jaguar-GR1',n:'Jaguar',c:ML,ph:'fighter',m:11000,T:48000,AB:72000},{dir:'T-38',n:'T-38 Talon',c:ML,ph:'fighter',m:5000,T:24000,AB:34000},
-  {dir:'Hunter',n:'Hawker Hunter',c:ML,ph:'fighter',m:8000,T:45000},{dir:'A-10',n:'A-10 Warthog',c:ML,ph:'fighter',m:20000,T:80000},{dir:'Buccaneer',n:'Buccaneer',c:ML,ph:'fighter',m:20000,T:100000},
+{dir:'Buccaneer',n:'Buccaneer',c:ML,ph:'fighter',m:20000,T:100000},
   {dir:'SR-71',n:'SR-71 Blackbird',c:ML,ph:'fighter',m:60000,T:220000,AB:300000},{dir:'vulcanb2',n:'Avro Vulcan',c:ML,ph:'a320',m:77000,T:356000},
   {dir:'E-2C',n:'E-2C Hawkeye',c:ML,ph:'trainer',m:23000,P:7600000,ST:90000,retract:true},{dir:'Spitfire',n:'Spitfire',c:ML,ph:'trainer',m:3000,P:1100000,ST:12000,retract:true},
-  {dir:'Hurricane',n:'Hurricane',c:ML,ph:'trainer',m:3400,P:1000000,ST:11000,retract:true},{dir:'bf109',n:'Bf 109',c:ML,ph:'trainer',m:3100,P:1100000,ST:12000,retract:true},
-  {dir:'A6M2',n:'A6M Zero',c:ML,ph:'trainer',m:2400,P:700000,ST:8000,retract:true},{dir:'b29',n:'B-29 Superfortress',c:ML,ph:'trainer',m:50000,P:6560000,ST:100000,retract:true}
-];
+{dir:'bf109',n:'Bf 109',c:ML,ph:'trainer',m:3100,P:1100000,ST:12000,retract:true},
+  {dir:'A6M2',n:'A6M Zero',c:ML,ph:'trainer',m:2400,P:700000,ST:8000,retract:true}];
 const fgTrees=new Map(),fgACs=new Map();
 async function fetchRetry(url,tries){tries=tries||4;for(let k=0;k<tries;k++){try{const r=await fetch(url);if(r.ok)return r;if(r.status!==429&&r.status<500)throw new Error('http '+r.status);}catch(e){if(k===tries-1)throw e;}await new Promise(res=>setTimeout(res,800*(k+1)));}throw new Error('retry');}
 function fgTree(dir){
@@ -811,22 +810,47 @@ function fgLoadAC(path){
   const p=fetchRetry(fgRaw(path)).then(r=>r.text()).then(parseAC);
   fgACs.set(path,p);p.catch(()=>fgACs.delete(path));return p;
 }
-function acTexNames(o,out){if(o.tex&&/\.(png|jpe?g)$/i.test(o.tex))out.add(o.tex.split(/[\\/]/).pop());o.kids.forEach(k=>acTexNames(k,out));return out;}
+function acTexNames(o,out){if(o.tex&&/\.(png|jpe?g|rgba?|sgi|bw)$/i.test(o.tex))out.add(o.tex.split(/[\\/]/).pop());o.kids.forEach(k=>acTexNames(k,out));return out;}
 async function fgInfo(dir,acPath){
   const files=await fgTree(dir),ac=await fgLoadAC(acPath),names=[...acTexNames(ac.root,new Set())];
   const livs=new Map(),modelTex={};
   for(const f of files){const base=f.split('/').pop();if(!names.includes(base))continue;
-    const m=f.match(/\/Textures\/(?:(.+)\/)?[^/]+$/);if(m){const id=m[1]||'';if(!livs.has(id))livs.set(id,{});livs.get(id)[base]=f;}
-    else if(f.startsWith('AI/Aircraft/'+dir+'/Models/'))modelTex[base]=f;}
+    const m=f.match(/\/(?:Textures|Liveries)\/(?:(.+)\/)?[^/]+$/);if(m){const id=m[1]||'';if(!livs.has(id))livs.set(id,{});livs.get(id)[base]=f;}
+    else if(!modelTex[base]||f.length<modelTex[base].length)modelTex[base]=f;}
+  if(livs.has('')){const root=livs.get(''),key=Object.keys(root)[0],folder=root[key].slice(0,root[key].lastIndexOf('/')+1);
+    if(/\/Liveries\/$/.test(folder))for(const f of files){if(f.startsWith(folder)&&!f.slice(folder.length).includes('/')&&/\.(png|jpe?g|rgba?)$/i.test(f)&&!names.includes(f.split('/').pop())){
+      const id=f.split('/').pop().replace(/\.[^.]+$/,'');livs.set(id,Object.assign({},root,{[key]:f}));}}}
   const main=names[0];let list=[...livs.entries()].filter(([id,fs])=>!main||fs[main]).map(([id,fs])=>({id,n:id?id.split('/').pop().replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/^Wideroe$/i,'Widerøe').replace(/^Scandinavian Airlines$/,'SAS Scandinavian'):'Default',files:fs}));
   if(!list.length)list=[{id:'',n:Object.keys(modelTex).length?'Default':'Standard',files:{}}];
   list.sort((a,b)=>(a.n==='Default'?-1:b.n==='Default'?1:a.n.localeCompare(b.n)));
   const def=list.find(l=>l.n==='Default');
   return {ac,names,liveries:list,fallback:Object.assign({},modelTex,def?def.files:{})};
 }
-function fgLoadTex(path){
-  return fetchRetry(fgRaw(path)).then(r=>r.blob()).then(b=>new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(b);}))
-    .then(img=>{const t=new THREE.Texture(img);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAniso;t.needsUpdate=true;return t;});
+function decodeSGI(buf){
+  const d=new DataView(buf),u8=new Uint8Array(buf);if(d.getUint16(0)!==474)throw new Error('sgi');
+  const rle=d.getUint8(2),xs=d.getUint16(6),ys=d.getUint16(8),zs=Math.max(1,Math.min(4,d.getUint16(10)));if(d.getUint8(3)!==1)throw new Error('bpc');
+  const c=document.createElement('canvas');c.width=xs;c.height=ys;const ctx=c.getContext('2d'),img=ctx.createImageData(xs,ys),px=img.data,row=new Uint8Array(xs);
+  for(let z=0;z<zs;z++)for(let y=0;y<ys;y++){
+    if(rle){let off=d.getUint32(512+(y+z*ys)*4),x=0;while(x<xs&&off<u8.length){const b=u8[off++];let k=b&127;if(!k)break;if(b&128){while(k--&&x<xs)row[x++]=u8[off++];}else{const v=u8[off++];while(k--&&x<xs)row[x++]=v;}}}
+    else{const off=512+(z*ys+y)*xs;row.set(u8.subarray(off,off+xs));}
+    const o=(ys-1-y)*xs*4;
+    for(let x=0;x<xs;x++){const v=row[x],p=o+x*4;
+      if(zs<3){if(z===0){px[p]=px[p+1]=px[p+2]=v;px[p+3]=255;}else px[p+3]=v;}
+      else{if(z<3){px[p+z]=v;if(z===0)px[p+3]=255;}else px[p+3]=v;}}}
+  ctx.putImageData(img,0,0);return c;
+}
+async function fgLoadTex(path){
+  const r=await fetchRetry(fgRaw(path));let src;
+  if(/\.(rgba?|sgi|bw)$/i.test(path))src=decodeSGI(await r.arrayBuffer());
+  else{const b=await r.blob();src=await new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(b);});}
+  const s=document.createElement('canvas');s.width=s.height=64;const sx=s.getContext('2d');sx.drawImage(src,0,0,64,64);
+  const a=sx.getImageData(0,0,64,64).data;let n=0;for(let i=3;i<a.length;i+=4)if(a[i]<128)n++;
+  const t=new THREE.Texture(src);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAniso;t.needsUpdate=true;t.cutout=n/4096>.02;return t;
+}
+function fgPickAcs(files){
+  const acs=files.filter(f=>/\.ac$/i.test(f)&&!/\/Effects\//.test(f));
+  const good=acs.filter(f=>!/(light(?!ning)|flare|exhaust|halo|toggle|shadow|lod|fallback|pilot|tank|chute|propdis|disc|disk|glow|beacon|strobe|missile|bomb|pylon)/i.test(f.split('/').pop()));
+  return good.length?good:acs;
 }
 async function fgBuild(entry,info,liv){
   const ac=info.ac,tex={};
@@ -836,6 +860,7 @@ async function fgBuild(entry,info,liv){
   (function walk(o,M,gear){
     const lm=new THREE.Matrix4();if(o.loc)lm.makeTranslation(o.loc[0],o.loc[1],o.loc[2]);
     if(o.rot&&o.rot.length>=9){const r=o.rot,rm=new THREE.Matrix4().set(r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1);lm.multiply(rm);}
+    if(/disc|disk|blur|shadow|halo|flare|glow|chute|^propeller\.\d+$/i.test(o.name))return;
     const W=M.clone().multiply(lm),isG=gear||/gear|wheel|tyre|tire|strut/i.test(o.name);
     if(o.verts.length&&o.surfs.length){const v=new Float32Array(o.verts.length),t=new THREE.Vector3();
       for(let k=0;k<o.verts.length;k+=3){t.set(o.verts[k],o.verts[k+1],o.verts[k+2]).applyMatrix4(W);v[k]=t.x;v[k+1]=t.y;v[k+2]=t.z;}
@@ -851,7 +876,7 @@ async function fgBuild(entry,info,liv){
   const matCache={},mats=[];
   const getMat=(mi,tn)=>{const k=mi+'|'+(tn||'');if(matCache[k])return matCache[k];const m=ac.mats[mi]||{rgb:[1,1,1],emis:[0,0,0],spec:[.3,.3,.3],shi:30,trans:0};
     const mat=new THREE.MeshPhongMaterial({color:new THREE.Color(m.rgb[0],m.rgb[1],m.rgb[2]),emissive:new THREE.Color(m.emis[0]*.5,m.emis[1]*.5,m.emis[2]*.5),specular:new THREE.Color(m.spec[0]*.4,m.spec[1]*.4,m.spec[2]*.4),
-      shininess:clamp(m.shi,2,120),map:(tn&&tex[tn])||null,side:THREE.DoubleSide,transparent:m.trans>.01,opacity:1-m.trans});
+      shininess:clamp(m.shi,2,120),map:(tn&&tex[tn])||null,side:THREE.DoubleSide,transparent:m.trans>.01,opacity:1-m.trans,alphaTest:(tn&&tex[tn]&&tex[tn].cutout)?.5:0});
     matCache[k]=mat;mats.push(mat);return mat;};
   const all=[],a=[0,0,0],b=[0,0,0],c=[0,0,0];
   for(const p of parts){const o=p.o,nv=o.verts.length/3,V=new Float32Array(nv*3);
@@ -1403,7 +1428,7 @@ async function fgPickType(){
   const tok=++fgSel.token,e=FG_CAT[fgSel.i];fgSel.entry=e;fgSel.info=null;fgSel.acs=[];fgSel.vi=0;renderFgVars();renderFgLiveries();
   $('fgNote').textContent='Loading versions and liveries from FlightGear…';
   try{const files=await fgTree(e.dir);if(tok!==fgSel.token)return;
-    let acs=files.filter(f=>/\/Models\/[^/]+\.ac$/i.test(f));const good=acs.filter(f=>!/shadow|lod|fallback/i.test(f.split('/').pop()));if(good.length)acs=good;
+    const acs=fgPickAcs(files);
     if(!acs.length)throw new Error('none');fgSel.acs=acs;renderFgVars();
     await fgPickVar();
   }catch(err){if(tok===fgSel.token){$('fgNote').textContent='Could not load this aircraft from FlightGear (gitlab.com may be blocked or busy). Try another, or use the animated models.';$('fgLivs').innerHTML='';}}
