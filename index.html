@@ -727,18 +727,46 @@ const DEF={
 /* =============== FlightGear real aircraft (AI models, GPL v2) =============== */
 const FG_API='https://gitlab.com/api/v4/projects/flightgear%2Ffgdata/repository/';
 const fgRaw=p=>FG_API+'files/'+encodeURIComponent(p)+'/raw?ref=next';
+const AL='Airliners',RJ='Regional & business jets',TP='Turboprops',SP='Small planes',ML='Military & warbirds';
 const FG_CAT=[
-  {dir:'A319',n:'Airbus A319',ph:'a320',m:60000,T:210000},{dir:'A320',n:'Airbus A320',ph:'a320',m:66000,T:240000},{dir:'A321',n:'Airbus A321',ph:'a320',m:80000,T:280000},
-  {dir:'A332',n:'Airbus A330-200',ph:'b777',m:180000,T:620000},{dir:'A333',n:'Airbus A330-300',ph:'b777',m:190000,T:620000},{dir:'A346',n:'Airbus A340-600',ph:'b777',m:300000,T:1000000},
-  {dir:'A350',n:'Airbus A350',ph:'b777',m:220000,T:750000},{dir:'A380',n:'Airbus A380',ph:'b777',m:450000,T:1320000},
-  {dir:'717',n:'Boeing 717',ph:'a320',m:45000,T:166000},{dir:'736',n:'Boeing 737-600',ph:'a320',m:55000,T:200000},{dir:'738',n:'Boeing 737-800',ph:'a320',m:65000,T:234000},{dir:'739',n:'Boeing 737-900',ph:'a320',m:68000,T:240000},
-  {dir:'747',n:'Boeing 747',ph:'b777',m:330000,T:1080000},{dir:'757',n:'Boeing 757',ph:'a320',m:100000,T:380000},{dir:'767',n:'Boeing 767',ph:'b777',m:150000,T:540000},
-  {dir:'777',n:'Boeing 777',ph:'b777',m:250000,T:1024000},{dir:'787',n:'Boeing 787',ph:'b777',m:180000,T:640000},
-  {dir:'E90',n:'Embraer 190',ph:'a320',m:42000,T:178000},{dir:'CR9',n:'Bombardier CRJ-900',ph:'a320',m:33000,T:124000},{dir:'MD80',n:'McDonnell Douglas MD-80',ph:'a320',m:55000,T:186000},
-  {dir:'Fokker-100',n:'Fokker 100',ph:'a320',m:38000,T:134000},{dir:'AT7',n:'ATR 72 (turboprop)',ph:'trainer',m:20000,P:4100000,ST:80000,retract:true},
-  {dir:'Cessna208Caravan',n:'Cessna 208 Caravan',ph:'trainer',m:3600,P:500000,ST:10000},{dir:'Cub',n:'Piper Cub',ph:'trainer',m:550,P:67000,ST:1800},
-  {dir:'DR400',n:'Robin DR400',ph:'trainer',m:1000,P:120000,ST:3000},{dir:'Spitfire',n:'Supermarine Spitfire',ph:'trainer',m:3000,P:1100000,ST:12000,retract:true},
-  {dir:'F-15',n:'F-15 Eagle',ph:'fighter',m:20000,T:130000,AB:210000},{dir:'F-18',n:'F/A-18 Hornet',ph:'fighter',m:18000,T:98000,AB:158000},{dir:'Mirage2000',n:'Mirage 2000',ph:'fighter',m:10000,T:64000,AB:95000}
+  {dir:'DH3',n:'Dash 8 Q300',c:TP,ph:'trainer',m:17000,P:3550000,ST:60000,retract:true},{dir:'DH4',n:'Dash 8 Q400',c:TP,ph:'trainer',m:27000,P:7560000,ST:100000,retract:true},
+  {dir:'DH7',n:'Dash 7',c:TP,ph:'trainer',m:18000,P:3340000,ST:60000,retract:true},{dir:'DHT',n:'DHC-6 Twin Otter',c:TP,ph:'trainer',m:5000,P:924000,ST:18000},
+  {dir:'AT4',n:'ATR 42',c:TP,ph:'trainer',m:16000,P:3220000,ST:55000,retract:true},{dir:'AT7',n:'ATR 72',c:TP,ph:'trainer',m:20000,P:4100000,ST:80000,retract:true},
+  {dir:'Fokker-50',n:'Fokker 50',c:TP,ph:'trainer',m:19000,P:3728000,ST:60000,retract:true},{dir:'SF3',n:'Saab 340',c:TP,ph:'trainer',m:12000,P:2610000,ST:40000,retract:true},
+  {dir:'Saab-2000',n:'Saab 2000',c:TP,ph:'trainer',m:21000,P:6150000,ST:80000,retract:true},{dir:'JS41',n:'Jetstream 41',c:TP,ph:'trainer',m:10000,P:2460000,ST:35000,retract:true},
+  {dir:'b1900d',n:'Beech 1900D',c:TP,ph:'trainer',m:7000,P:1900000,ST:25000,retract:true},{dir:'beech-200',n:'King Air 200',c:TP,ph:'trainer',m:5500,P:1270000,ST:18000,retract:true},
+  {dir:'beech99',n:'Beech 99',c:TP,ph:'trainer',m:4700,P:1014000,ST:15000,retract:true},{dir:'Cessna208Caravan',n:'Cessna 208 Caravan',c:TP,ph:'trainer',m:3600,P:500000,ST:10000},
+  {dir:'A319',n:'Airbus A319',c:AL,ph:'a320',m:60000,T:210000},{dir:'A320',n:'Airbus A320',c:AL,ph:'a320',m:66000,T:240000},{dir:'A321',n:'Airbus A321',c:AL,ph:'a320',m:80000,T:280000},
+  {dir:'220',n:'Airbus A220',c:AL,ph:'a320',m:50000,T:200000},{dir:'A300',n:'Airbus A300',c:AL,ph:'b777',m:140000,T:500000},{dir:'A310',n:'Airbus A310',c:AL,ph:'b777',m:130000,T:460000},
+  {dir:'A332',n:'Airbus A330-200',c:AL,ph:'b777',m:180000,T:620000},{dir:'A333',n:'Airbus A330-300',c:AL,ph:'b777',m:190000,T:620000},{dir:'339',n:'Airbus A330-900neo',c:AL,ph:'b777',m:200000,T:640000},
+  {dir:'A330-MRTT',n:'Airbus A330 MRTT',c:AL,ph:'b777',m:200000,T:640000},{dir:'A342',n:'Airbus A340-200',c:AL,ph:'b777',m:230000,T:560000},{dir:'A343',n:'Airbus A340-300',c:AL,ph:'b777',m:240000,T:600000},
+  {dir:'A345',n:'Airbus A340-500',c:AL,ph:'b777',m:300000,T:1000000},{dir:'A346',n:'Airbus A340-600',c:AL,ph:'b777',m:300000,T:1000000},{dir:'A350',n:'Airbus A350',c:AL,ph:'b777',m:220000,T:750000},
+  {dir:'A380',n:'Airbus A380',c:AL,ph:'b777',m:450000,T:1320000},{dir:'717',n:'Boeing 717',c:AL,ph:'a320',m:45000,T:166000},{dir:'727',n:'Boeing 727',c:AL,ph:'a320',m:70000,T:210000},
+  {dir:'733',n:'Boeing 737-300',c:AL,ph:'a320',m:55000,T:196000},{dir:'734',n:'Boeing 737-400',c:AL,ph:'a320',m:58000,T:196000},{dir:'735',n:'Boeing 737-500',c:AL,ph:'a320',m:52000,T:196000},
+  {dir:'736',n:'Boeing 737-600',c:AL,ph:'a320',m:55000,T:200000},{dir:'738',n:'Boeing 737-800',c:AL,ph:'a320',m:65000,T:234000},{dir:'739',n:'Boeing 737-900',c:AL,ph:'a320',m:68000,T:240000},
+  {dir:'747',n:'Boeing 747',c:AL,ph:'b777',m:330000,T:1080000},{dir:'757',n:'Boeing 757',c:AL,ph:'a320',m:100000,T:380000},{dir:'767',n:'Boeing 767',c:AL,ph:'b777',m:150000,T:540000},
+  {dir:'777',n:'Boeing 777',c:AL,ph:'b777',m:250000,T:1024000},{dir:'787',n:'Boeing 787',c:AL,ph:'b777',m:180000,T:640000},{dir:'MD80',n:'MD-80',c:AL,ph:'a320',m:55000,T:186000},
+  {dir:'MD90',n:'MD-90',c:AL,ph:'a320',m:60000,T:222000},{dir:'tu154b',n:'Tupolev Tu-154',c:AL,ph:'a320',m:90000,T:309000},
+  {dir:'E70',n:'Embraer 170',c:RJ,ph:'a320',m:35000,T:126000},{dir:'E90',n:'Embraer 190',c:RJ,ph:'a320',m:42000,T:178000},{dir:'E95',n:'Embraer 195',c:RJ,ph:'a320',m:48000,T:178000},
+  {dir:'ERJ145',n:'Embraer ERJ-145',c:RJ,ph:'a320',m:20000,T:66000},{dir:'CR2',n:'CRJ-200',c:RJ,ph:'a320',m:21000,T:82000},{dir:'CR7',n:'CRJ-700',c:RJ,ph:'a320',m:30000,T:122000},
+  {dir:'CR9',n:'CRJ-900',c:RJ,ph:'a320',m:33000,T:124000},{dir:'Bae146-200',n:'BAe 146-200',c:RJ,ph:'a320',m:40000,T:124000},{dir:'BAE146-300',n:'BAe 146-300',c:RJ,ph:'a320',m:42000,T:124000},
+  {dir:'Fokker-70',n:'Fokker 70',c:RJ,ph:'a320',m:36000,T:134000},{dir:'Fokker-100',n:'Fokker 100',c:RJ,ph:'a320',m:38000,T:134000},
+  {dir:'Embraer-Legacy',n:'Embraer Legacy',c:RJ,ph:'a320',m:20000,T:66000},{dir:'Bombardier-Challenger',n:'Bombardier Challenger',c:RJ,ph:'a320',m:18000,T:82000},
+  {dir:'BAe-125',n:'BAe 125',c:RJ,ph:'a320',m:11000,T:40000},{dir:'Citation-Bravo',n:'Citation Bravo',c:RJ,ph:'a320',m:6500,T:24000},
+  {dir:'c172',n:'Cessna 172',c:SP,ph:'trainer',m:1100,P:120000,ST:3000},{dir:'c177',n:'Cessna 177',c:SP,ph:'trainer',m:1100,P:134000,ST:3200},{dir:'c182',n:'Cessna 182',c:SP,ph:'trainer',m:1300,P:172000,ST:4000},
+  {dir:'c182rg',n:'Cessna 182RG',c:SP,ph:'trainer',m:1300,P:172000,ST:4000,retract:true},{dir:'pa-28',n:'Piper PA-28',c:SP,ph:'trainer',m:1100,P:134000,ST:3200},{dir:'Cub',n:'Piper Cub',c:SP,ph:'trainer',m:550,P:67000,ST:1800},
+  {dir:'DR400',n:'Robin DR400',c:SP,ph:'trainer',m:1000,P:120000,ST:3000},{dir:'DH82',n:'Tiger Moth',c:SP,ph:'trainer',m:800,P:97000,ST:2200},{dir:'BNI',n:'BN Islander',c:SP,ph:'trainer',m:2900,P:448000,ST:9000},
+  {dir:'Diamond-Da42',n:'Diamond DA42',c:SP,ph:'trainer',m:1700,P:250000,ST:5000,retract:true},{dir:'Cessna337',n:'Cessna 337',c:SP,ph:'trainer',m:2000,P:314000,ST:6000,retract:true},
+  {dir:'c310',n:'Cessna 310',c:SP,ph:'trainer',m:2300,P:426000,ST:7000,retract:true},{dir:'Cessna-421-Golden-Eagle',n:'Cessna 421',c:SP,ph:'trainer',m:3300,P:560000,ST:10000,retract:true},
+  {dir:'f16',n:'F-16 Falcon',c:ML,ph:'fighter',m:12000,T:76000,AB:127000},{dir:'F-15',n:'F-15 Eagle',c:ML,ph:'fighter',m:20000,T:130000,AB:210000},{dir:'F-18',n:'F/A-18 Hornet',c:ML,ph:'fighter',m:18000,T:98000,AB:158000},
+  {dir:'f-14b',n:'F-14 Tomcat',c:ML,ph:'fighter',m:25000,T:152000,AB:250000},{dir:'F-4',n:'F-4 Phantom',c:ML,ph:'fighter',m:20000,T:106000,AB:160000},{dir:'eurofighter',n:'Eurofighter Typhoon',c:ML,ph:'fighter',m:15000,T:120000,AB:180000},
+  {dir:'JA37',n:'Saab Viggen',c:ML,ph:'fighter',m:15000,T:72000,AB:125000},{dir:'Mirage2000',n:'Mirage 2000',c:ML,ph:'fighter',m:10000,T:64000,AB:95000},{dir:'MiG-21bis',n:'MiG-21',c:ML,ph:'fighter',m:8000,T:40000,AB:70000},
+  {dir:'Lightning',n:'EE Lightning',c:ML,ph:'fighter',m:14000,T:112000,AB:145000},{dir:'Jaguar-GR1',n:'Jaguar',c:ML,ph:'fighter',m:11000,T:48000,AB:72000},{dir:'T-38',n:'T-38 Talon',c:ML,ph:'fighter',m:5000,T:24000,AB:34000},
+  {dir:'Hunter',n:'Hawker Hunter',c:ML,ph:'fighter',m:8000,T:45000},{dir:'A-10',n:'A-10 Warthog',c:ML,ph:'fighter',m:20000,T:80000},{dir:'Buccaneer',n:'Buccaneer',c:ML,ph:'fighter',m:20000,T:100000},
+  {dir:'SR-71',n:'SR-71 Blackbird',c:ML,ph:'fighter',m:60000,T:220000,AB:300000},{dir:'vulcanb2',n:'Avro Vulcan',c:ML,ph:'a320',m:77000,T:356000},
+  {dir:'E-2C',n:'E-2C Hawkeye',c:ML,ph:'trainer',m:23000,P:7600000,ST:90000,retract:true},{dir:'Spitfire',n:'Spitfire',c:ML,ph:'trainer',m:3000,P:1100000,ST:12000,retract:true},
+  {dir:'Hurricane',n:'Hurricane',c:ML,ph:'trainer',m:3400,P:1000000,ST:11000,retract:true},{dir:'bf109',n:'Bf 109',c:ML,ph:'trainer',m:3100,P:1100000,ST:12000,retract:true},
+  {dir:'A6M2',n:'A6M Zero',c:ML,ph:'trainer',m:2400,P:700000,ST:8000,retract:true},{dir:'b29',n:'B-29 Superfortress',c:ML,ph:'trainer',m:50000,P:6560000,ST:100000,retract:true}
 ];
 const fgTrees=new Map(),fgACs=new Map();
 async function fetchRetry(url,tries){tries=tries||4;for(let k=0;k<tries;k++){try{const r=await fetch(url);if(r.ok)return r;if(r.status!==429&&r.status<500)throw new Error('http '+r.status);}catch(e){if(k===tries-1)throw e;}await new Promise(res=>setTimeout(res,800*(k+1)));}throw new Error('retry');}
@@ -790,7 +818,7 @@ async function fgInfo(dir,acPath){
   for(const f of files){const base=f.split('/').pop();if(!names.includes(base))continue;
     const m=f.match(/\/Textures\/(?:(.+)\/)?[^/]+$/);if(m){const id=m[1]||'';if(!livs.has(id))livs.set(id,{});livs.get(id)[base]=f;}
     else if(f.startsWith('AI/Aircraft/'+dir+'/Models/'))modelTex[base]=f;}
-  const main=names[0];let list=[...livs.entries()].filter(([id,fs])=>!main||fs[main]).map(([id,fs])=>({id,n:id?id.split('/').pop().replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' '):'Default',files:fs}));
+  const main=names[0];let list=[...livs.entries()].filter(([id,fs])=>!main||fs[main]).map(([id,fs])=>({id,n:id?id.split('/').pop().replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/^Wideroe$/i,'Widerøe').replace(/^Scandinavian Airlines$/,'SAS Scandinavian'):'Default',files:fs}));
   if(!list.length)list=[{id:'',n:Object.keys(modelTex).length?'Default':'Standard',files:{}}];
   list.sort((a,b)=>(a.n==='Default'?-1:b.n==='Default'?1:a.n.localeCompare(b.n)));
   const def=list.find(l=>l.n==='Default');
@@ -1348,9 +1376,9 @@ let src='fg';const fgSel={i:Math.max(0,FG_CAT.findIndex(c=>c.dir==='A320')),entr
 function setSrc(s){src=s;$('srcChips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.src===s)));
   $('fgPanel').hidden=s!=='fg';$('planes').hidden=s==='fg';$('livWrap').hidden=s==='fg';}
 $('srcChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
-const fgCat=c=>c.ph==='fighter'?'Military jets':c.ph==='trainer'?'Propeller planes':'Airliners';
+const FG_ORDER=[AL,RJ,TP,SP,ML],fgCat=c=>c.c||AL;
 function renderFgCards(){
-  const groups={};FG_CAT.forEach((c,i)=>{(groups[fgCat(c)]=groups[fgCat(c)]||[]).push(i);});
+  const groups={};FG_ORDER.forEach(g=>groups[g]=[]);FG_CAT.forEach((c,i)=>groups[fgCat(c)].push(i));
   $('fgCards').innerHTML=Object.entries(groups).map(([g,ids])=>`<h3 class="grp">${g}</h3><div class="cards small">${ids.map(i=>`<button class="card" data-i="${i}" aria-pressed="${i===fgSel.i}"><span class="t">${esc(FG_CAT[i].n)}</span></button>`).join('')}</div>`).join('');
   $('fgCards').querySelectorAll('.card').forEach(b=>b.onclick=()=>{if(+b.dataset.i===fgSel.i)return;fgSel.i=+b.dataset.i;
     $('fgCards').querySelectorAll('.card').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fgPickType();});
@@ -1383,7 +1411,7 @@ async function fgPickType(){
 async function fgPickVar(){
   const tok=++fgSel.token,e=fgSel.entry,path=fgSel.acs[fgSel.vi]||fgSel.acs[0];fgSel.info=null;renderFgLiveries();
   try{const info=await fgInfo(e.dir,path);if(tok!==fgSel.token)return;fgSel.info=info;fgSel.path=path;
-    let pref=info.liveries.findIndex(l=>/^(SAS|Norwegian)$/i.test(l.n));fgSel.li=pref<0?0:pref;$('fgLivSearch').value='';renderFgLiveries();
+    let pref=info.liveries.findIndex(l=>/^(Widerøe|SAS|SAS Scandinavian|Norwegian)$/i.test(l.n));fgSel.li=pref<0?0:pref;$('fgLivSearch').value='';renderFgLiveries();
     $('fgNote').textContent='Models from the FlightGear project: the gear goes up and down, but flaps and spoilers don\'t move on these.';
   }catch(err){if(tok===fgSel.token){$('fgNote').textContent='Could not load this version. Try another one.';$('fgLivs').innerHTML='';}}
 }
