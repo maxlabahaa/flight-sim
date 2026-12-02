@@ -1438,7 +1438,7 @@ function updateSystems(dt){
   if(sim.onGround&&gs<10)sim.wasAirborne=false;
   const th=Math.asin(clamp(tmp.fwd.y,-1,1)),thDot=(th-sim.prevTheta)/Math.max(dt,1e-3);sim.prevTheta=th;
   const roll=Math.atan2(-tmp.right.y,tmp.up.y);
-  if(sim.autotrim&&!sim.ap.on&&!sim.onGround&&Math.abs(sim.ctl.elev)<.05&&Math.abs(roll)<60*DEG&&sim.airTime>1)sim.trim-=thDot*.35*dt;
+  if(sim.autotrim&&sim.holdPitch==null&&!sim.ap.on&&!sim.onGround&&Math.abs(sim.ctl.elev)<.05&&Math.abs(roll)<60*DEG&&sim.airTime>1)sim.trim-=thDot*.35*dt;
   if(keys.Comma)sim.trim-=.12*dt;if(keys.Period)sim.trim+=.12*dt;
   if(sim.onGround&&gs<25)sim.trim=approach(sim.trim,0,.15*dt);
   sim.trim=clamp(sim.trim,-.6,.6);
@@ -1456,7 +1456,7 @@ function resetSim(key,li,sp){
     throttle:0,n1:def.idle,flapStage:0,flapDeg:0,slatPos:0,gearCmd:true,gearT:1,doorT:0,spoilerCmd:0,spoilerPos:0,groundSpl:false,parking:false,brakeAmt:0,
     revCmd:false,revPos:0,trim:0,autotrim:true,canopyCmd:false,canopyPos:0,crashed:false,onGround:true,mainsOnGround:true,steer:0,
     ctl:{ail:0,elev:0,rud:0},alpha:0,beta:0,nz:1,stalled:false,airTime:0,wasAirborne:false,touchdownShown:true,agl:0,prevTheta:0,stallRoll:0,mach:0,rho:1.225,padBrake:false,
-    ap:{on:false,at:false,hdg:0,alt:0,spd:0},rate:1,pushback:false});
+    ap:{on:false,at:false,hdg:0,alt:0,spd:0},rate:1,pushback:false,holdPitch:null});
   md.contacts.forEach(c=>{c.d=0;c.vl=0;});md.gears.forEach(g=>g.spin=0);
   let hdg=0,pitch=0,gamma=0,speed=0,air=true;
   if(sp.mode==='coord'){sim.pos.set(0,Math.max(0,groundHeight(0,0))+900,0);speed=def.vCruise;}
@@ -1647,6 +1647,15 @@ function readInputs(dt){
   if(SET.mouse&&!analog&&!ap.on&&!kUp&&!kDn&&!(keys.ArrowLeft||keys.ArrowRight)){const ex=v=>{const a=Math.max(0,Math.abs(v)-.05)/.95;return Math.sign(v)*(.35*a+.65*a*a*a);};tr=ex(mouse.ax);tp=ex(SET.invertPitch?mouse.ay:-mouse.ay);analog=true;}
   // easy controls: wings level themselves when you let go, turns stay coordinated, bank is limited
   const airborne=!sim.onGround&&sim.airTime>1,roll=Math.atan2(-tmp.right.y,tmp.up.y);
+  // pitch hold: when you let go of pitch, the aircraft keeps the attitude it had (fly-by-wire style)
+  const pitchNow=Math.asin(clamp(tmp.fwd.y,-1,1));
+  if(airborne&&!ap.on&&sim.autotrim&&Math.abs(tp)<.05&&!keys.Comma&&!keys.Period&&!sim.crashed){
+    if(sim.holdPitch==null)sim.holdPitch=clamp(pitchNow,-20*DEG,25*DEG);
+    if(sim.alpha>sim.def.alphaStall-3*DEG)sim.holdPitch-=dt*.12; // don't hold the nose up into a stall
+    const err=sim.holdPitch-pitchNow;
+    tp=clamp(err*4.5-sim.omega.x*2,-.65,.65);
+    sim.trim=clamp(sim.trim+tp*.9*dt,-.6,.6);
+  }else sim.holdPitch=null;
   if(SET.assist&&airborne&&!ap.on){
     if(Math.abs(tr)<.05)tr=clamp(-roll*1.1+sim.omega.z*.6,-.45,.45);
     else if(Math.abs(roll)>55*DEG&&Math.sign(tr)===Math.sign(roll))tr*=clamp((70*DEG-Math.abs(roll))/(15*DEG),0,1);
