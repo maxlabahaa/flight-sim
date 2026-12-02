@@ -257,11 +257,62 @@ input:focus,select:focus{border-color:var(--sel);outline:none;box-shadow:0 0 0 3
 .big .v{font-size:21px}
 .box{background:rgba(8,15,24,.62);backdrop-filter:blur(10px) saturate(140%);border-color:rgba(120,190,240,.16)}
 #pname{font-family:var(--f-head);font-size:16px;letter-spacing:.06em;color:var(--sel)}
+body.pre .hud{display:none}
+/* ===== boot / loading screen ===== */
+#boot{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#0f2a40 0%,#07111c 55%,#04080d 100%);transition:opacity .6s ease}
+#boot.out{opacity:0;pointer-events:none}
+.boot-in{display:flex;flex-direction:column;align-items:center;gap:18px;width:min(420px,80vw)}
+.boot-logo{width:64px;height:64px;fill:var(--sel);transform:rotate(45deg);filter:drop-shadow(0 0 18px rgba(0,168,232,.6));animation:bootFly 2.4s ease-in-out infinite}
+@keyframes bootFly{0%,100%{transform:rotate(45deg) translate(0,0)}50%{transform:rotate(45deg) translate(4px,-4px)}}
+.boot-title{font-family:var(--f-head);font-size:30px;font-weight:700;letter-spacing:.28em;white-space:nowrap}
+.boot-title span{color:var(--sel)}
+.boot-bar{width:100%;height:3px;background:rgba(120,190,240,.15);border-radius:2px;overflow:hidden}
+#bootFill{height:100%;width:0;background:linear-gradient(90deg,#0088c0,#00a8e8,#7fdcff);box-shadow:0 0 12px rgba(0,168,232,.7);transition:width .45s ease}
+.boot-bar.ind{margin:14px 0 4px}.boot-bar.ind div{height:100%;width:35%;background:var(--sel);animation:ind 1.3s ease-in-out infinite}
+@keyframes ind{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+.boot-step{font-family:var(--f-num);font-size:12.5px;color:#7fb4d6;letter-spacing:.04em;min-height:1.4em}
+.boot-foot{position:absolute;bottom:22px;font-size:12px;color:var(--dim)}
+/* ===== title screen ===== */
+#title{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;justify-content:center;padding:0 max(32px,6vw);background:linear-gradient(90deg,rgba(4,9,15,.92) 0%,rgba(4,9,15,.7) 30%,rgba(4,9,15,0) 62%),linear-gradient(0deg,rgba(4,9,15,.7),transparent 30%)}
+.title-col{display:flex;flex-direction:column;gap:34px;max-width:440px}
+.title-logo{display:flex;align-items:center;gap:16px;font-family:var(--f-head);font-size:40px;font-weight:700;letter-spacing:.14em;line-height:1}
+.title-logo svg{width:46px;height:46px;flex:none;fill:var(--sel);transform:rotate(45deg);filter:drop-shadow(0 0 14px rgba(0,168,232,.55))}
+.title-logo span{display:block;color:var(--sel);font-size:22px;letter-spacing:.4em;margin-top:8px}
+.title-nav{display:flex;flex-direction:column;gap:8px}
+.tbtn{all:unset;cursor:pointer;display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:10px;padding:14px 18px;border:1px solid rgba(120,190,240,.14);border-left:3px solid transparent;border-radius:4px;background:rgba(8,16,26,.55);backdrop-filter:blur(10px);transition:background .2s,border-color .2s,transform .2s,box-shadow .2s}
+.tbtn:hover,.tbtn:focus-visible{background:linear-gradient(90deg,rgba(0,168,232,.22),rgba(8,16,26,.55));border-left-color:var(--sel);transform:translateX(6px);box-shadow:-6px 0 18px -6px rgba(0,168,232,.8)}
+.tb-k{grid-row:1/3;align-self:center;font-family:var(--f-num);font-size:13px;color:var(--sel)}
+.tb-t{font-family:var(--f-head);font-size:24px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;line-height:1.1}
+.tb-d{font-size:12.5px;color:var(--muted)}
+.title-sel{border-top:1px solid rgba(120,190,240,.15);padding-top:14px}
+#titleSel{font-family:var(--f-num);font-size:14px;margin-top:4px}
+.title-foot{position:absolute;left:max(32px,6vw);bottom:24px;font-size:12px;color:var(--muted)}
+.back{all:unset;cursor:pointer;display:flex;align-items:center;padding:0 12px 0 0;margin-right:-10px;font-size:18px;color:var(--muted)}
+.back:hover{color:var(--sel)}
+/* ===== motion ===== */
+.tabpane:not([hidden]){animation:paneIn .35s ease both}
+@keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#menu:not([hidden]){animation:fadeIn .3s ease both}
+#title:not([hidden]) .title-col>*{animation:slideIn .55s cubic-bezier(.2,.8,.2,1) both}
+#title:not([hidden]) .title-nav{animation-delay:.08s}#title:not([hidden]) .title-sel{animation-delay:.16s}
+@keyframes slideIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.fp{animation:slideIn .5s cubic-bezier(.2,.8,.2,1) both}
+.card,.chip,.btn{transition:background .15s,border-color .15s,box-shadow .15s,transform .12s,color .15s}
+.chip:active,.btn:active,.card:active{transform:scale(.97)}
+.btn.fly{animation:flyGlow 2.6s ease-in-out infinite}
+@keyframes flyGlow{0%,100%{box-shadow:0 0 0 1px rgba(16,185,129,.35),0 6px 22px rgba(16,185,129,.3)}50%{box-shadow:0 0 0 1px rgba(16,185,129,.6),0 6px 34px rgba(16,185,129,.6)}}
+#previewName{animation:fadeIn .4s ease both}
+#toast.show{animation:toastIn .3s ease both}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+.overlay:not([hidden]) .sheet{animation:paneIn .3s ease both}
+.leaflet-popup{animation:fadeIn .2s ease both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (max-width:1100px){.specs{grid-template-columns:repeat(3,minmax(0,1fr))}.spec:nth-child(n+4){border-top:1px solid rgba(120,190,240,.1)}}
 @media (max-width:900px){.strip-tag{display:none}.strip-f:nth-child(4){display:none}.btn.fly{padding:10px 18px}}
 </style>
 </head>
-<body>
+<body class="pre">
 <canvas id="gl" tabindex="0"></canvas>
 
 <div id="left" class="hud box">
@@ -302,8 +353,33 @@ input:focus,select:focus{border-color:var(--sel);outline:none;box-shadow:0 0 0 3
 <div id="rateBadge" class="hud"></div>
 <div id="toast" class="hud box"></div>
 
-<div id="menu" role="dialog" aria-label="Main menu">
+<div id="boot" aria-live="polite">
+  <div class="boot-in">
+    <svg class="boot-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8c.9 0 1.3 1 1.3 2.2v5.1l8.4 4.4v1.9l-8.4-2.4v4.5l2.4 1.8v1.4L12 20l-3.7.7v-1.4l2.4-1.8V13l-8.4 2.4v-1.9l8.4-4.4V4c0-1.2.4-2.2 1.3-2.2z"/></svg>
+    <div class="boot-title">FLIGHT SIMULATOR <span>01</span></div>
+    <div class="boot-bar"><div id="bootFill"></div></div>
+    <div class="boot-step" id="bootStep">Starting 3D engine…</div>
+  </div>
+  <div class="boot-foot">Satellite imagery, terrain and airports stream from the internet</div>
+</div>
+
+<div id="title" hidden>
+  <div class="title-col">
+    <div class="title-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8c.9 0 1.3 1 1.3 2.2v5.1l8.4 4.4v1.9l-8.4-2.4v4.5l2.4 1.8v1.4L12 20l-3.7.7v-1.4l2.4-1.8V13l-8.4 2.4v-1.9l8.4-4.4V4c0-1.2.4-2.2 1.3-2.2z"/></svg>
+      <div>FLIGHT SIMULATOR<span>01</span></div></div>
+    <nav class="title-nav">
+      <button class="tbtn" data-go="map"><span class="tb-k">01</span><span class="tb-t">Free flight</span><span class="tb-d">Pick airports and a route on the world map</span></button>
+      <button class="tbtn" data-go="aircraft"><span class="tb-k">02</span><span class="tb-t">Hangar</span><span class="tb-d">91 aircraft and hundreds of liveries</span></button>
+      <button class="tbtn" data-go="settings"><span class="tb-k">03</span><span class="tb-t">Settings</span><span class="tb-d">Graphics, controls and keys</span></button>
+    </nav>
+    <div class="title-sel"><div class="k">Ready to fly</div><div id="titleSel">—</div></div>
+  </div>
+  <div class="title-foot">Press <kbd>Enter</kbd> for free flight · <kbd>Esc</kbd> in flight opens the pause menu</div>
+</div>
+
+<div id="menu" role="dialog" aria-label="Main menu" hidden>
   <header class="topbar">
+    <button class="back" id="backTitle" aria-label="Back to main menu">◂</button>
     <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8c.9 0 1.3 1 1.3 2.2v5.1l8.4 4.4v1.9l-8.4-2.4v4.5l2.4 1.8v1.4L12 20l-3.7.7v-1.4l2.4-1.8V13l-8.4 2.4v-1.9l8.4-4.4V4c0-1.2.4-2.2 1.3-2.2z"/></svg>FLIGHT SIMULATOR<span>01</span></div>
     <nav class="tabs" role="tablist">
       <button class="tab-btn" role="tab" data-tab="map" aria-selected="true">World map</button>
@@ -394,6 +470,7 @@ input:focus,select:focus{border-color:var(--sel);outline:none;box-shadow:0 0 0 3
           <label class="q" for="ctlMode">Steering <select id="ctlMode"><option value="kb">Keyboard (arrows)</option><option value="mouse">Mouse (move to steer)</option></select></label>
           <label class="q" for="invP"><input type="checkbox" id="invP"> Invert pitch (↓ = nose up)</label>
           <label class="q" for="invC"><input type="checkbox" id="invC"> Invert camera drag</label>
+          <label class="q" for="assist"><input type="checkbox" id="assist"> Easy controls (auto-level wings, auto-rudder, bank limit)</label>
         </div>
       </section>
       <section>
@@ -417,7 +494,7 @@ input:focus,select:focus{border-color:var(--sel);outline:none;box-shadow:0 0 0 3
   </footer>
 </div>
 
-<div id="loading" class="overlay" hidden><div class="sheet"><h1>Loading scenery</h1><p class="sub" id="loadMsg" style="margin-inline:auto">Downloading satellite photos and terrain…</p></div></div>
+<div id="loading" class="overlay" hidden><div class="sheet"><h1>Preparing your flight</h1><div class="boot-bar ind"><div></div></div><p class="sub" id="loadMsg" style="margin-inline:auto">Downloading satellite photos and terrain…</p></div></div>
 <div id="help" class="overlay" hidden><div class="sheet"><h1>Controls</h1><div class="keys" id="keys2"></div><div class="actions"><button class="btn primary" id="helpClose">Close (H)</button></div></div></div>
 <div id="crash" class="overlay" hidden><div class="sheet"><h1>Crashed</h1><p class="sub" id="crashMsg" style="margin-inline:auto"></p>
   <div class="actions" style="justify-content:center"><button class="btn primary" id="crRestart">Restart (R)</button><button class="btn" id="crMenu">Menu (Esc)</button></div></div></div>
@@ -1458,7 +1535,7 @@ function updateModel(dt){
 /* =============== camera =============== */
 const CAMS=['Chase','Cockpit','Orbit','Flyby'];
 const cam={mode:0,yaw:0,pitch:0,zoom:1,drag:false,lx:0,ly:0,fwdS:V3(0,0,-1),flyPos:V3(),flyT:0};
-const SET={invertPitch:false,invertCam:false,mouse:false};
+const SET={invertPitch:false,invertCam:false,mouse:false,assist:true};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('wfs-set')||'{}'));}catch(e){}
 function saveSet(){try{localStorage.setItem('wfs-set',JSON.stringify(SET));}catch(e){}canvas.style.cursor=SET.mouse?'crosshair':'';}
 const mouse={x:innerWidth/2,y:innerHeight/2,ax:0,ay:0};
@@ -1497,9 +1574,11 @@ function updateCamera(dt){
 }
 
 /* =============== input =============== */
-const keys={};let menuOpen=true,helpOpen=false,loading=false,started=false;
+const keys={};let menuOpen=true,helpOpen=false,loading=false,started=false,titleOpen=false,booting=true;
 const RATES=[1,2,4,8,16,32];
 addEventListener('keydown',e=>{
+  if(booting)return;
+  if(titleOpen){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();goMenu('map');}return;}
   if(menuOpen||helpOpen||loading){if(loading)return;if(e.code==='Escape'&&started&&menuOpen)closeMenu();else if(helpOpen&&(e.code==='Escape'||e.code==='KeyH'))toggleHelp();return;}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','PageUp','PageDown'].includes(e.code))e.preventDefault();
   keys[e.code]=true;
@@ -1562,12 +1641,20 @@ function readInputs(dt){
     const b=i=>gp.buttons[i]?gp.buttons[i].value:0;if(b(7)>.2)thrUp=true;if(b(6)>.2)thrDn=true;sim.padBrake=b(4)>.5;
     const edge=(i,fn)=>{const now=b(i)>.5;if(now&&!pad.prev[i])fn();pad.prev[i]=now;};
     edge(0,()=>onKey('KeyG'));edge(2,()=>onKey('KeyF'));edge(3,()=>onKey('KeyV'));edge(1,()=>onKey('KeyB'));edge(5,()=>onKey('KeyC'));edge(9,()=>onKey('Escape'));}
-  const c=sim.ctl,ap=sim.ap,mv=(cur,t)=>approach(cur,t,(Math.abs(t)>Math.abs(cur)&&Math.sign(t)===Math.sign(cur||t)?2.4:4.5)*dt);
+  const c=sim.ctl,ap=sim.ap,mv=(cur,t)=>approach(cur,t,(Math.abs(t)>Math.abs(cur)&&Math.sign(t)===Math.sign(cur||t)?(SET.assist?1.5:2.4):(SET.assist?3:4.5))*dt),
+    sm=(cur,t,k)=>cur+(t-cur)*(1-Math.exp(-dt*k));
   mouse.ax=clamp((mouse.x-innerWidth/2)/(innerWidth*.3),-1,1);mouse.ay=clamp((mouse.y-innerHeight/2)/(innerHeight*.3),-1,1);
-  if(SET.mouse&&!analog&&!ap.on&&!kUp&&!kDn&&!(keys.ArrowLeft||keys.ArrowRight)){const dz=v=>Math.abs(v)<.04?0:v;tr=dz(mouse.ax);tp=dz(SET.invertPitch?mouse.ay:-mouse.ay);analog=true;}
+  if(SET.mouse&&!analog&&!ap.on&&!kUp&&!kDn&&!(keys.ArrowLeft||keys.ArrowRight)){const ex=v=>{const a=Math.max(0,Math.abs(v)-.05)/.95;return Math.sign(v)*(.35*a+.65*a*a*a);};tr=ex(mouse.ax);tp=ex(SET.invertPitch?mouse.ay:-mouse.ay);analog=true;}
+  // easy controls: wings level themselves when you let go, turns stay coordinated, bank is limited
+  const airborne=!sim.onGround&&sim.airTime>1,roll=Math.atan2(-tmp.right.y,tmp.up.y);
+  if(SET.assist&&airborne&&!ap.on){
+    if(Math.abs(tr)<.05)tr=clamp(-roll*1.1+sim.omega.z*.6,-.45,.45);
+    else if(Math.abs(roll)>55*DEG&&Math.sign(tr)===Math.sign(roll))tr*=clamp((70*DEG-Math.abs(roll))/(15*DEG),0,1);
+    if(Math.abs(ty)<.05)ty=clamp(sim.beta*4,-.6,.6);
+  }
   if(ap.on){ap.hdg+=tr*25*DEG*dt;ap.alt+=(kUp-kDn)*500/3.28084*dt;ap.alt=Math.max(150,ap.alt);}
-  else if(analog){c.elev=tp;c.ail=tr;}else{c.elev=mv(c.elev,tp);c.ail=mv(c.ail,tr);}
-  c.rud=mv(c.rud,ty);
+  else if(analog){c.elev=sm(c.elev,tp,SET.assist?7:12);c.ail=sm(c.ail,tr,SET.assist?7:12);}else{c.elev=mv(c.elev,tp);c.ail=mv(c.ail,tr);}
+  c.rud=SET.assist&&airborne&&!(keys.KeyA||keys.KeyD)?sm(c.rud,ty,5):mv(c.rud,ty);
   if(ap.at){if(thrUp)ap.spd+=5*dt;if(thrDn)ap.spd=Math.max(30,ap.spd-5*dt);}
   else{if(thrUp)sim.throttle=Math.min(1,sim.throttle+.45*dt);if(thrDn)sim.throttle=Math.max(0,sim.throttle-.45*dt);}
 }
@@ -1679,7 +1766,8 @@ function updateHUD(dt){
 }
 
 /* =============== menu =============== */
-function syncSettingsUI(){$('ctlMode').value=SET.mouse?'mouse':'kb';$('invP').checked=SET.invertPitch;$('invC').checked=SET.invertCam;canvas.style.cursor=SET.mouse?'crosshair':'';}
+function syncSettingsUI(){$('ctlMode').value=SET.mouse?'mouse':'kb';$('invP').checked=SET.invertPitch;$('invC').checked=SET.invertCam;$('assist').checked=SET.assist;canvas.style.cursor=SET.mouse?'crosshair':'';}
+$('assist').onchange=e=>{SET.assist=e.target.checked;saveSet();};
 $('ctlMode').onchange=e=>{SET.mouse=e.target.value==='mouse';saveSet();};
 $('invP').onchange=e=>{SET.invertPitch=e.target.checked;saveSet();};
 $('invC').onchange=e=>{SET.invertCam=e.target.checked;saveSet();};
@@ -1864,9 +1952,9 @@ function apLine(a){return [a.city,a.cc].filter(Boolean).join(', ');}
 function initMap(){
   if(FP.map)return;if(!window.L){$('mapMsg').hidden=false;return;}
   const m=L.map('wmap',{zoomControl:false,worldCopyJump:true,minZoom:2,maxZoom:15}).setView([60.2,11.1],5);
-  const base=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:'Esri'}).addTo(m);
-  const labels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(m);
-  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri, Maxar, Earthstar Geographics'});
+  const base=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:'Esri'});
+  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri, Maxar, Earthstar Geographics'}).addTo(m);
+  const labels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(m);
   L.control.zoom({position:'bottomright'}).addTo(m);L.control.layers({'Map':base,'Satellite':sat},{'Place names':labels},{position:'bottomright'}).addTo(m);
   FP.map=m;FP.rend=L.canvas({padding:.3});FP.route=L.layerGroup().addTo(m);FP.layer=L.layerGroup().addTo(m);FP.lbls=L.layerGroup().addTo(m);
   m.on('moveend',drawAirports);
@@ -1974,7 +2062,7 @@ async function startFlight(){
       catch(e2){loading=false;$('loading').hidden=true;$('fly').disabled=false;err.textContent='Could not download that aircraft from FlightGear. Try another, or use the animated models.';return;}}
     pKey=key;pLiv=0;
   }
-  started=true;lastSpawn=sp;resetSim(pKey,pLiv,sp);cam.mode=0;cam.yaw=0;cam.pitch=0;
+  started=true;lastSpawn=sp;resetSim(pKey,pLiv,sp);cam.mode=0;cam.yaw=0;cam.pitch=0;cam.zoom=1;$('backTitle').hidden=true;document.body.classList.remove('pre');
   sim.dest=FP.arr&&(!FP.dep||FP.arr.ident!==FP.dep.ident)?{ident:FP.arr.ident,name:FP.arr.name,lat:FP.arr.lat,lon:FP.arr.lon}:null;
   $('menu').hidden=true;menuOpen=false;
   const tStart=performance.now();
@@ -1994,7 +2082,27 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 addEventListener('resize',resize);
 
 /* =============== boot & main loop =============== */
-renderMenu();applyQuality();showTab('map');
+renderMenu();applyQuality();
+/* ---------- loading screen → title screen → menu ---------- */
+function goMenu(tab){titleOpen=false;$('title').hidden=true;menuOpen=true;$('menu').hidden=false;$('backTitle').hidden=started;showTab(tab);}
+function goTitle(){if(started)return;menuOpen=true;titleOpen=true;$('menu').hidden=true;$('title').hidden=false;cam.zoom=1.5;cam.pitch=.12;
+  $('titleSel').textContent=$('sumAc').textContent+'  ·  '+$('sumRoute').textContent;titleBackdrop();}
+document.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
+$('backTitle').onclick=goTitle;
+function titleBackdrop(){ // show the selected real aircraft flying over the scenery behind the title screen
+  if(started||src!=='fg'||!fgSel.info)return;const liv=fgSel.info.liveries[fgSel.li]||fgSel.info.liveries[0],key='fg:'+fgSel.path+':'+liv.id;
+  if(DEF[key]&&sim.key!==key){resetSim(key,0,{mode:'coord',lat:O.lat,lon:O.lon});sim.pos.y=Math.max(900,groundHeight(0,0)+700);sim.vel.set(0,0,0);}
+}
+(async function boot(){
+  const step=(p,t)=>{$('bootFill').style.width=p+'%';$('bootStep').textContent=t;},t0=performance.now(),until=(f,ms)=>new Promise(res=>{const s=performance.now();(function w(){if(f()||performance.now()-s>ms)res();else setTimeout(w,120);})();});
+  step(15,'Starting 3D engine…');await wait(250);
+  step(30,'Loading 13,000+ airports…');await until(()=>DB.ready||DB.failed,15000);
+  step(55,'Loading aircraft and liveries…');await until(()=>fgSel.info,12000);
+  step(70,'Preparing the hangar…');const k=fgSel.info&&('fg:'+fgSel.path+':'+(fgSel.info.liveries[fgSel.li]||fgSel.info.liveries[0]).id);await until(()=>!k||DEF[k],12000);titleBackdrop();
+  step(85,'Streaming satellite scenery…');cam.zoom=1.5;await until(()=>[...visibleSet].some(t=>t.z>=10),9000);
+  step(100,'Ready');await wait(Math.max(300,1800-(performance.now()-t0)));
+  booting=false;goTitle();$('boot').classList.add('out');setTimeout(()=>$('boot').hidden=true,700);
+})();
 // background scene behind the menu: Oslo area
 setOrigin(60.1939,11.1004);resetSim('a320',0,{mode:'coord',lat:60.1939,lon:11.1004});sim.pos.y=1200;sim.vel.set(0,0,0);
 let last=performance.now();
@@ -2006,10 +2114,10 @@ function frame(now){
     const n=Math.min(600,Math.max(1,Math.ceil(sdt*240))),h=sdt/n;
     for(let i=0;i<n&&!sim.crashed;i++){if(i%4===0)autopilot(h*4);physicsStep(h);}
     if(Math.hypot(sim.pos.x,sim.pos.z)>40000)rebase();
-  } else if(!started){cam.yaw+=dt*.05;}
+  } else if(!started){cam.yaw+=dt*.06;}
   updateModel(dt);updateCamera(dt);updateFx(dt);pvRender(dt);
   sky.position.copy(camera.position);updateClouds();
-  if(!menuOpen){if(!loading)updateTiles();renderer.render(scene,camera);}
+  if(!menuOpen||titleOpen||booting){if(!loading)updateTiles();renderer.render(scene,camera);}
   updateHUD(dt);updateAudio();
 }
 requestAnimationFrame(frame);
