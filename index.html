@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>World Flight Sim</title>
+<title>Flight Simulator 01</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* Layout: full-screen 3D view with slim glass instrument panels; the menu is a full-screen "world map" shell (top tabs, map with a floating flight-plan panel, bottom summary bar), modelled on modern sim front-ends. Single dark look by design. */
 :root{
   --bg:#07090d; --glass:rgba(11,14,19,.86); --glass2:#131820; --field:#0b0e13; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
-  --text:#eef1f5; --muted:#8b94a3; --dim:#5d6573; --sel:#4cc2ff; --dep:#7be38f; --arr:#ffb547;
-  --ok:#7be38f; --warn:#ffb547; --danger:#ff6161;
-  --f-ui:"Manrope",system-ui,"Segoe UI",Roboto,sans-serif;
-  --f-num:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --text:#eaf2f8; --muted:#8a9bb0; --dim:#58677a; --sel:#00a8e8; --sel-soft:rgba(0,168,232,.16); --amber:#f59e0b; --go:#10b981;
+  --dep:#10b981; --arr:#f59e0b; --ok:#34d399; --warn:#f59e0b; --danger:#f87171;
+  --f-ui:"Inter",system-ui,"Segoe UI",Roboto,sans-serif;
+  --f-head:"Rajdhani","Arial Narrow",Arial,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Consolas,monospace;
   color-scheme:dark;
 }
 [hidden]{display:none!important}
@@ -185,6 +186,79 @@ kbd{font-family:var(--f-num);font-size:13px;font-weight:600;background:rgba(255,
 }
 @media (max-width:760px){#left,#right{width:150px;font-size:12px}.big .v{font-size:19px}#navWrap{display:none}#adi{width:110px;height:110px}#hint{display:none}}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+
+/* ===== avionics restyle (frosted glass, sky-blue selection, amber arrival, mono data) ===== */
+#menu{background:radial-gradient(ellipse at 70% -10%,#12324a 0%,#0a1320 45%,#060a10 100%)}
+.topbar,.bottombar{background:rgba(9,16,26,.72);backdrop-filter:blur(14px) saturate(140%);border-color:rgba(120,190,240,.14)}
+.brand{font-family:var(--f-head);font-size:17px;font-weight:700;letter-spacing:.18em;gap:10px}
+.brand svg{width:20px;height:20px;fill:var(--sel);transform:rotate(45deg)}
+.brand span{color:var(--sel);margin-left:.5em}
+.tab-btn{font-family:var(--f-head);font-size:15px;font-weight:600;letter-spacing:.16em}
+.tab-btn[aria-selected="true"]{border-bottom-color:var(--sel);color:#fff;text-shadow:0 0 12px rgba(0,168,232,.45)}
+.lbl,h3.grp,.k{font-family:var(--f-head);font-weight:700;letter-spacing:.16em}
+.lbl,h3.grp{font-size:12.5px;color:#7fb4d6}
+h3.grp{display:flex;justify-content:space-between;border-bottom:1px solid rgba(120,190,240,.12);padding-bottom:6px}
+h3.grp span{color:var(--dim);font-family:var(--f-num);font-size:11px;letter-spacing:0}
+.code,.mono,.icao,#apt,.stats .v{font-family:var(--f-num)}
+.apname{font-family:var(--f-ui)}.apname .code{color:var(--sel)}
+.fp,.ac-list{background:rgba(10,18,29,.62);backdrop-filter:blur(16px) saturate(150%);border-color:rgba(120,190,240,.14)}
+.fp{box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.fp-sec{border-color:rgba(120,190,240,.1)}
+input,select{background:rgba(4,10,18,.75);border-color:rgba(120,190,240,.2)}
+input:focus,select:focus{border-color:var(--sel);outline:none;box-shadow:0 0 0 3px rgba(0,168,232,.18)}
+.chip{border-color:rgba(120,190,240,.2);background:rgba(255,255,255,.025)}
+.chip:hover{border-color:rgba(0,168,232,.6)}
+.chip[aria-pressed="true"]{background:var(--sel-soft);border-color:var(--sel);color:#e6f7ff;box-shadow:0 0 0 1px rgba(0,168,232,.35),0 0 14px rgba(0,168,232,.18)}
+.dot.dep{background:var(--dep);box-shadow:0 0 8px var(--dep)}.dot.arr{background:var(--arr);box-shadow:0 0 8px var(--arr)}
+.stats .v{font-size:18px;color:#fff}
+/* aircraft list */
+.cards.list{grid-template-columns:1fr;gap:4px}
+.card{border-color:rgba(120,190,240,.1);border-left:3px solid transparent;transition:background .15s,border-color .15s,box-shadow .15s}
+.card:hover{background:rgba(0,168,232,.07);border-left-color:rgba(0,168,232,.55)}
+.card[aria-pressed="true"]{background:linear-gradient(90deg,rgba(0,168,232,.2),rgba(0,168,232,.04));border-color:rgba(0,168,232,.35);border-left-color:var(--sel);box-shadow:-4px 0 14px -4px rgba(0,168,232,.8)}
+.card.ac{flex-direction:row;align-items:center;gap:12px;padding:8px 10px}
+.sil{width:30px;height:30px;flex:none;fill:#6f8aa3;transform:rotate(45deg);transition:fill .15s}
+.card.ac:hover .sil{fill:#a9cbe4}.card.ac[aria-pressed="true"] .sil{fill:var(--sel);filter:drop-shadow(0 0 4px rgba(0,168,232,.6))}
+.ac-txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.card.ac .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac-meta{display:flex;gap:8px;align-items:center;margin-top:2px}
+.icao{font-size:11.5px;color:#9fb6cb;letter-spacing:.04em}
+.tag{font-family:var(--f-head);font-size:10.5px;font-weight:700;letter-spacing:.12em;padding:0 6px;border-radius:3px;border:1px solid currentColor;line-height:16px}
+.tag-jet{color:#38bdf8}.tag-tp{color:#a78bfa}.tag-sep{color:#34d399}.tag-mep{color:#2dd4bf}.tag-mil{color:#f59e0b}
+/* 3D viewport */
+#previewWrap{background:radial-gradient(ellipse 60% 70% at 50% 22%,rgba(120,190,240,.22) 0%,rgba(30,70,110,.12) 40%,transparent 70%),linear-gradient(#0d1a29 0%,#0a121c 62%,#070c13 100%);border-color:rgba(120,190,240,.12)}
+#previewWrap::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(0,0,0,.55)}
+#previewName{font-family:var(--f-head);font-size:28px;font-weight:700;letter-spacing:.04em;z-index:1}
+/* specs telemetry row */
+.specs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid rgba(120,190,240,.12);background:rgba(6,12,20,.7)}
+.spec{padding:12px 18px;border-right:1px solid rgba(120,190,240,.1);min-width:0}
+.spec:last-child{border-right:0}
+.spec-k{font-family:var(--f-head);font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#7fb4d6}
+.spec-v{font-family:var(--f-num);font-size:19px;font-weight:600;color:#fff;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spec:nth-child(4) .spec-v{font-family:var(--f-ui);font-size:15px;font-weight:600;padding-top:3px}
+.spec-u{font-size:11px;color:var(--muted);margin-left:5px;font-weight:500}
+/* dispatch strip */
+.bottombar{gap:18px}
+.strip{display:flex;align-items:stretch;flex:1;min-width:0;height:46px;border:1px solid rgba(120,190,240,.2);border-radius:4px;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.012) 0 8px,transparent 8px 16px),rgba(6,12,20,.6);overflow:hidden}
+.strip-tag{display:flex;align-items:center;padding:0 14px;font-family:var(--f-head);font-size:12px;font-weight:700;letter-spacing:.24em;color:#06121c;background:var(--sel);writing-mode:horizontal-tb}
+.strip-f{display:flex;flex-direction:column;justify-content:center;padding:0 18px;border-right:1px dashed rgba(120,190,240,.2);min-width:0}
+.strip-f:last-child{border-right:0;flex:1}
+.strip-f .k{font-size:11px;color:#7fb4d6}
+.strip-f .v{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip-f .v.mono{font-family:var(--f-num);font-size:15px;color:#fff;letter-spacing:.04em}
+.btn{font-family:var(--f-head);font-size:15px;letter-spacing:.18em}
+.btn.fly{background:linear-gradient(180deg,#14d39a,#0ea271);color:#03140d;border:1px solid #34e3ab;padding:12px 34px;font-size:18px;font-weight:700;box-shadow:0 0 0 1px rgba(16,185,129,.35),0 6px 24px rgba(16,185,129,.35)}
+.btn.fly:hover{background:linear-gradient(180deg,#22e6ab,#10b981);box-shadow:0 0 0 1px rgba(16,185,129,.5),0 8px 30px rgba(16,185,129,.5)}
+.btn.fly span{margin-left:6px}
+.btn.primary{background:var(--sel);border-color:var(--sel);color:#04121c}
+/* HUD numbers */
+.hud .v,.big .v{font-family:var(--f-num);font-weight:600;letter-spacing:-.01em}
+.hud .k{font-size:11px}
+.big .v{font-size:21px}
+.box{background:rgba(8,15,24,.62);backdrop-filter:blur(10px) saturate(140%);border-color:rgba(120,190,240,.16)}
+#pname{font-family:var(--f-head);font-size:16px;letter-spacing:.06em;color:var(--sel)}
+@media (max-width:1100px){.specs{grid-template-columns:repeat(3,minmax(0,1fr))}.spec:nth-child(n+4){border-top:1px solid rgba(120,190,240,.1)}}
+@media (max-width:900px){.strip-tag{display:none}.strip-f:nth-child(4){display:none}.btn.fly{padding:10px 18px}}
 </style>
 </head>
 <body>
@@ -230,7 +304,7 @@ kbd{font-family:var(--f-num);font-size:13px;font-weight:600;background:rgba(255,
 
 <div id="menu" role="dialog" aria-label="Main menu">
   <header class="topbar">
-    <div class="brand">WORLD FLIGHT<span>SIM</span></div>
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8c.9 0 1.3 1 1.3 2.2v5.1l8.4 4.4v1.9l-8.4-2.4v4.5l2.4 1.8v1.4L12 20l-3.7.7v-1.4l2.4-1.8V13l-8.4 2.4v-1.9l8.4-4.4V4c0-1.2.4-2.2 1.3-2.2z"/></svg>FLIGHT SIMULATOR<span>01</span></div>
     <nav class="tabs" role="tablist">
       <button class="tab-btn" role="tab" data-tab="map" aria-selected="true">World map</button>
       <button class="tab-btn" role="tab" data-tab="aircraft" aria-selected="false">Aircraft</button>
@@ -293,6 +367,7 @@ kbd{font-family:var(--f-num);font-size:13px;font-weight:600;background:rgba(255,
       </div>
       <div class="ac-main">
         <div id="previewWrap"><canvas id="preview" aria-label="Selected aircraft preview"></canvas><div id="previewName"></div><div id="previewMsg"></div></div>
+        <div class="specs" id="specs" aria-label="Aircraft specifications"></div>
         <div class="ac-liv">
           <div id="fgPanel">
             <div id="fgVarWrap" hidden><div class="lbl">Version</div><div class="chips" id="fgVars" style="margin-bottom:16px"></div></div>
@@ -330,14 +405,15 @@ kbd{font-family:var(--f-num);font-size:13px;font-weight:600;background:rgba(255,
   </section>
 
   <footer class="bottombar">
-    <div class="sum">
-      <div><div class="k">Aircraft</div><div class="v" id="sumAc">—</div></div>
-      <div><div class="k">Route</div><div class="v" id="sumRoute">—</div></div>
-      <div><div class="k">Start</div><div class="v" id="sumStart">—</div></div>
+    <div class="strip">
+      <div class="strip-tag">DISPATCH</div>
+      <div class="strip-f"><div class="k">Aircraft</div><div class="v" id="sumAc">—</div></div>
+      <div class="strip-f"><div class="k">Route</div><div class="v mono" id="sumRoute">—</div></div>
+      <div class="strip-f"><div class="k">Start</div><div class="v" id="sumStart">—</div></div>
     </div>
     <span id="menuErr" role="alert"></span>
     <button class="btn" id="resume" hidden>Resume</button>
-    <button class="btn primary" id="fly">Fly</button>
+    <button class="btn fly" id="fly">Fly <span aria-hidden="true">▸</span></button>
   </footer>
 </div>
 
@@ -1631,15 +1707,24 @@ $('livery').onchange=e=>{selLivery=+e.target.value;pvUpdate();};
 const PV={r:null,scene:null,cam:null,obj:null,disc:null,token:0};
 function pvInit(){
   if(PV.r)return;PV.r=new THREE.WebGLRenderer({canvas:$('preview'),antialias:true,alpha:true});PV.r.setPixelRatio(Math.min(2,devicePixelRatio));
-  PV.scene=new THREE.Scene();PV.scene.add(new THREE.HemisphereLight(0xeef4ff,0x445566,.95));const dl=new THREE.DirectionalLight(0xffffff,.75);dl.position.set(4,6,3);PV.scene.add(dl);
+  PV.scene=new THREE.Scene();PV.scene.fog=new THREE.Fog(0x0a121c,60,200);
+  PV.scene.add(new THREE.HemisphereLight(0xdfeeff,0x1a2433,.75));
+  const key=new THREE.DirectionalLight(0xffffff,.85);key.position.set(5,9,4);PV.scene.add(key);
+  const rim=new THREE.DirectionalLight(0x5fc8ff,.55);rim.position.set(-6,3,-7);PV.scene.add(rim);
   PV.cam=new THREE.PerspectiveCamera(30,2,.1,3000);
-  PV.disc=new THREE.Mesh(new THREE.CircleGeometry(1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.55}));PV.scene.add(PV.disc);
+  // hangar floor: spotlight pool + fading grid
+  const spot=texFromCanvas(256,(x,s)=>{const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(120,180,230,.30)');g.addColorStop(.45,'rgba(60,110,160,.12)');g.addColorStop(1,'rgba(20,40,70,0)');x.fillStyle=g;x.fillRect(0,0,256,256);});
+  PV.floor=new THREE.Mesh(new THREE.CircleGeometry(1,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:spot,transparent:true,depthWrite:false,fog:false}));PV.scene.add(PV.floor);
+  PV.grid=new THREE.GridHelper(2,40,0x2b6f99,0x1b3a52);PV.grid.material.transparent=true;PV.grid.material.opacity=.55;PV.scene.add(PV.grid);
+  PV.disc=new THREE.Mesh(new THREE.CircleGeometry(1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.6}));PV.scene.add(PV.disc);
 }
 function pvShow(md,name){
   pvInit();if(PV.obj)PV.scene.remove(PV.obj);
   const gH=-Math.min(...md.contacts.filter(c=>c.kind==='gear').map(c=>c.p.y)),o=new THREE.Group(),c=md.root.clone();
   c.position.set(0,gH,0);c.quaternion.identity();c.traverse(x=>{if(x.isSprite)x.visible=false;});o.add(c);PV.obj=o;PV.scene.add(o);
-  const d=Math.max(md.len,md.span);PV.disc.scale.setScalar(md.span*.55);PV.disc.position.y=.02;
+  const d=Math.max(md.len,md.span);PV.disc.scale.set(md.span*.5,1,md.len*.5);PV.disc.position.y=.03;
+  PV.floor.scale.setScalar(d*1.3);PV.floor.position.y=.01;PV.grid.scale.setScalar(d*3.2);PV.grid.position.y=0;
+  PV.scene.fog.near=d*1.2;PV.scene.fog.far=d*3.4;
   PV.cam.position.set(d*.86,d*.3+gH*.5,d*.86);PV.cam.lookAt(0,gH*.7,0);$('previewName').textContent=name||'';
 }
 function pvRender(dt){
@@ -1648,7 +1733,7 @@ function pvRender(dt){
   PV.obj.rotation.y+=dt*.45;PV.r.render(PV.scene,PV.cam);
 }
 async function pvUpdate(){
-  const tok=++PV.token;$('previewMsg').textContent='';try{updateFP();}catch(e){}
+  const tok=++PV.token;$('previewMsg').textContent='';try{updateFP();renderSpecs();}catch(e){}
   if(src==='anim'){const md=getModel(selPlane,selLivery);pvShow(md,DEF[selPlane].name+' · '+DEF[selPlane].liveries[selLivery].n);return;}
   if(!fgSel.info){$('previewMsg').textContent='Loading aircraft…';return;}
   const liv=fgSel.info.liveries[fgSel.li]||fgSel.info.liveries[0],key='fg:'+fgSel.path+':'+liv.id;
@@ -1661,9 +1746,47 @@ function setSrc(s){src=s;setTimeout(pvUpdate,0);$('fgCards').hidden=s!=='fg';$('
   $('fgPanel').hidden=s!=='fg';$('planes').hidden=s==='fg';$('livWrap').hidden=s==='fg';}
 $('srcChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
 const FG_ORDER=[AL,RJ,TP,SP,ML],fgCat=c=>c.c||AL;
+/* type designators, class tags, specs [cruise KTAS, range NM, ceiling FT, engines] */
+const ICAO={DH3:'DH8C',DH4:'DH8D',DH7:'DHC7',DHT:'DHC6',AT4:'AT43',AT7:'AT72','Fokker-50':'F50',SF3:'SF34','Saab-2000':'SB20',JS41:'JS41',b1900d:'B190','beech-200':'BE20',beech99:'BE99',Cessna208Caravan:'C208',
+  A319:'A319',A320:'A320',A321:'A321','220':'BCS1',A300:'A306',A310:'A310',A332:'A332',A333:'A333','339':'A339','A330-MRTT':'A332',A342:'A342',A343:'A343',A345:'A345',A346:'A346',A350:'A359',A380:'A388',
+  '717':'B712','727':'B722','733':'B733','734':'B734','735':'B735','736':'B736','738':'B738','739':'B739','747':'B744','757':'B752','767':'B763','777':'B77W','787':'B788',MD80:'MD82',MD90:'MD90',tu154b:'T154',
+  E70:'E170',E90:'E190',E95:'E195',ERJ145:'E145',CR2:'CRJ2',CR7:'CRJ7',CR9:'CRJ9','Bae146-200':'B462','BAE146-300':'B463','Fokker-70':'F70','Fokker-100':'F100','Embraer-Legacy':'E35L','Bombardier-Challenger':'CL60','BAe-125':'H25B','Citation-Bravo':'C550',
+  c172:'C172',c177:'C177',c182:'C182',c182rg:'C82R','pa-28':'P28A',Cub:'J3',DR400:'DR40',DH82:'DH82',BNI:'BN2P','Diamond-Da42':'DA42',Cessna337:'C337',c310:'C310','Cessna-421-Golden-Eagle':'C421',
+  f16:'F16','F-15':'F15','F-18':'F18','f-14b':'F14','F-4':'F4',eurofighter:'EUFI',JA37:'VIGN',Mirage2000:'M2000','MiG-21bis':'MG21',Lightning:'LTNG','Jaguar-GR1':'JAGR','T-38':'T38',Buccaneer:'BUCC','SR-71':'SR71',vulcanb2:'VULC','E-2C':'E2',Spitfire:'SPIT',bf109:'ME09',A6M2:'ZERO',
+  a320:'A320',b777:'B77W',trainer:'C172',fighter:'F16'};
+const TF='2 × Turbofan',TPx='2 × Turboprop',P1='1 × Piston',P2='2 × Piston',AB1='1 × Turbofan + AB',AB2='2 × Turbofan + AB';
+const SPEC={DH3:[287,924,25000,TPx],DH4:[360,1100,27000,TPx],DH7:[231,690,21000,'4 × Turboprop'],DHT:[182,770,25000,TPx],AT4:[300,716,25000,TPx],AT7:[275,825,25000,TPx],'Fokker-50':[282,1100,25000,TPx],SF3:[282,930,31000,TPx],
+  'Saab-2000':[368,1550,31000,TPx],JS41:[295,775,26000,TPx],b1900d:[280,707,25000,TPx],'beech-200':[289,1580,35000,TPx],beech99:[248,838,26000,TPx],Cessna208Caravan:[186,1070,25000,'1 × Turboprop'],
+  A319:[447,3700,39800,TF],A320:[447,3300,39800,TF],A321:[447,3200,39800,TF],'220':[447,3450,41000,TF],A300:[472,4050,40000,TF],A310:[459,5150,41000,TF],A332:[470,7250,41450,TF],A333:[470,6350,41450,TF],'339':[470,7200,41450,TF],
+  'A330-MRTT':[470,8000,42650,TF],A342:[475,8000,41000,'4 × Turbofan'],A343:[475,7400,41000,'4 × Turbofan'],A345:[475,9000,41450,'4 × Turbofan'],A346:[475,7900,41450,'4 × Turbofan'],A350:[488,8100,43100,TF],A380:[488,8000,43000,'4 × Turbofan'],
+  '717':[438,2060,37000,TF],'727':[467,2550,42000,'3 × Turbofan'],'733':[430,2255,37000,TF],'734':[430,2160,37000,TF],'735':[430,2400,37000,TF],'736':[453,3235,41000,TF],'738':[453,2935,41000,TF],'739':[453,2950,41000,TF],
+  '747':[490,7260,45100,'4 × Turbofan'],'757':[458,3915,42000,TF],'767':[459,5980,43100,TF],'777':[490,7370,43100,TF],'787':[488,7355,43000,TF],MD80:[438,2050,37000,TF],MD90:[438,2400,37000,TF],tu154b:[460,2700,39000,'3 × Turbofan'],
+  E70:[470,2150,41000,TF],E90:[470,2450,41000,TF],E95:[470,2300,41000,TF],ERJ145:[450,1550,37000,TF],CR2:[450,1700,41000,TF],CR7:[473,1400,41000,TF],CR9:[473,1550,41000,TF],'Bae146-200':[426,1600,31000,'4 × Turbofan'],
+  'BAE146-300':[426,1650,31000,'4 × Turbofan'],'Fokker-70':[462,2000,35000,TF],'Fokker-100':[456,1680,35000,TF],'Embraer-Legacy':[459,3400,41000,TF],'Bombardier-Challenger':[459,4000,41000,TF],'BAe-125':[400,2400,41000,TF],'Citation-Bravo':[400,1700,45000,TF],
+  c172:[124,640,13500,P1],c177:[130,700,14600,P1],c182:[145,915,18100,P1],c182rg:[156,970,14300,P1],'pa-28':[128,520,14000,P1],Cub:[74,190,11500,P1],DR400:[130,540,13000,P1],DH82:[87,260,13600,P1],
+  BNI:[140,750,14600,P2],'Diamond-Da42':[170,1225,18000,'2 × Diesel'],Cessna337:[170,1000,19500,'2 × Piston (push-pull)'],c310:[192,900,19750,P2],'Cessna-421-Golden-Eagle':[240,1500,30200,P2],
+  f16:[500,2280,50000,AB1],'F-15':[495,3000,65000,AB2],'F-18':[495,1800,50000,AB2],'f-14b':[480,1600,50000,AB2],'F-4':[500,1450,60000,'2 × Turbojet + AB'],eurofighter:[500,1500,55000,AB2],JA37:[500,1080,59000,AB1],
+  Mirage2000:[500,1800,59000,AB1],'MiG-21bis':[480,620,57000,'1 × Turbojet + AB'],Lightning:[480,740,60000,'2 × Turbojet + AB'],'Jaguar-GR1':[460,1900,46000,AB2],'T-38':[460,950,50000,'2 × Turbojet + AB'],Buccaneer:[500,2000,40000,TF],
+  'SR-71':[1910,2900,85000,'2 × Turbo-ramjet'],vulcanb2:[540,4000,56000,'4 × Turbojet'],'E-2C':[256,1460,34700,TPx],Spitfire:[280,410,35000,'1 × V12 piston'],bf109:[320,460,39000,'1 × V12 piston'],A6M2:[180,1675,33000,'1 × Radial piston'],
+  a320:[447,3300,39800,TF],b777:[490,7370,43100,TF],trainer:[110,640,13500,P1],fighter:[500,2000,50000,AB1]};
+const MEP=new Set(['BNI','Diamond-Da42','Cessna337','c310','Cessna-421-Golden-Eagle']);
+function acTag(e){if(e.c===TP||e.dir==='E-2C')return 'TP';if(e.ph==='fighter'||e.dir==='vulcanb2')return 'MIL';if(e.c===ML||e.c===SP)return MEP.has(e.dir)?'MEP':'SEP';return 'JET';}
+const SIL={JET:'M12 1.8c.9 0 1.3 1 1.3 2.2v5.1l8.4 4.4v1.9l-8.4-2.4v4.5l2.4 1.8v1.4L12 20l-3.7.7v-1.4l2.4-1.8V13l-8.4 2.4v-1.9l8.4-4.4V4c0-1.2.4-2.2 1.3-2.2z',
+  TP:'M11 2.2h2V9h9v2.4h-9v6.6l3 1.3v1.6l-4-.7-4 .7v-1.6l3-1.3v-6.6H2V9h9zM5.4 7.6h1.7v5.2H5.4zM16.9 7.6h1.7v5.2h-1.7z',
+  SEP:'M11.2 3h1.6v6.2H22v1.9h-9.2v7.3h3v1.7H8.2v-1.7h3v-7.3H2V9.2h9.2zM9.4 1.8h5.2v.9H9.4z',
+  MEP:'M11.2 3h1.6v6.2H22v1.9h-9.2v7.3h3v1.7H8.2v-1.7h3v-7.3H2V9.2h9.2zM5.6 7.8h1.6v4.6H5.6zM16.8 7.8h1.6v4.6h-1.6z',
+  MIL:'M12 1.5l1.3 6.6 7.7 7v1.6l-7.6-2.6.6 5 2.5 1.8v1.2L12 21.2l-3.5 1v-1.2l2.5-1.8.6-5-7.6 2.6v-1.6l7.7-7z'};
+const silSvg=t=>`<svg class="sil" viewBox="0 0 24 24" aria-hidden="true"><path d="${SIL[t]}"/></svg>`;
+function renderSpecs(){
+  const id=src==='anim'?selPlane:(FG_CAT[fgSel.i]||{}).dir,s=SPEC[id],box=$('specs');if(!box)return;
+  if(!s){box.innerHTML='';return;}
+  const cell=(k,v,u)=>`<div class="spec"><div class="spec-k">${k}</div><div class="spec-v">${v}${u?`<span class="spec-u">${u}</span>`:''}</div></div>`;
+  box.innerHTML=cell('Cruise speed',s[0].toLocaleString('en-US'),'KTAS')+cell('Max range',s[1].toLocaleString('en-US'),'NM')+cell('Service ceiling',s[2].toLocaleString('en-US'),'FT')+cell('Engines',esc(s[3]),'')+cell('Type',esc(ICAO[id]||'—'),'');
+}
 function renderFgCards(){
   const groups={};FG_ORDER.forEach(g=>groups[g]=[]);FG_CAT.forEach((c,i)=>groups[fgCat(c)].push(i));
-  $('fgCards').innerHTML=Object.entries(groups).map(([g,ids])=>`<h3 class="grp">${g}</h3><div class="cards small">${ids.map(i=>`<button class="card" data-i="${i}" aria-pressed="${i===fgSel.i}"><span class="t">${esc(FG_CAT[i].n)}</span></button>`).join('')}</div>`).join('');
+  $('fgCards').innerHTML=Object.entries(groups).map(([g,ids])=>`<h3 class="grp">${g}<span>${ids.length}</span></h3><div class="cards list">${ids.map(i=>{const e=FG_CAT[i],tg=acTag(e);
+    return `<button class="card ac" data-i="${i}" aria-pressed="${i===fgSel.i}">${silSvg(tg)}<span class="ac-txt"><span class="t">${esc(e.n)}</span><span class="ac-meta"><span class="icao">${esc(ICAO[e.dir]||'')}</span><span class="tag tag-${tg.toLowerCase()}">${tg}</span></span></span></button>`;}).join('')}</div>`).join('');
   $('fgCards').querySelectorAll('.card').forEach(b=>b.onclick=()=>{if(+b.dataset.i===fgSel.i)return;fgSel.i=+b.dataset.i;
     $('fgCards').querySelectorAll('.card').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fgPickType();});
 }
@@ -1755,7 +1878,7 @@ function drawAirports(){
   const z=m.getZoom(),b=m.getBounds().pad(.15),minT=z<4?3:z<6?2:z<8?1:0;let n=0,lab=0;
   const draw=(a,force)=>{const isD=FP.dep&&FP.dep.ident===a.ident,isA=FP.arr&&FP.arr.ident===a.ident,hot=isD||isA;
     const mk=L.circleMarker([a.lat,a.lon],{renderer:FP.rend,radius:hot?7:a.t===3?5:a.t===2?4:2.8,weight:hot?2.5:1.2,
-      color:isD?'#7be38f':isA?'#ffb547':a.t===3?'#ffffff':a.t===2?'#cfd8e3':'#7d8695',fillColor:isD?'#7be38f':isA?'#ffb547':a.t>=2?'#4cc2ff':'#4b5260',fillOpacity:.95});
+      color:isD?'#10b981':isA?'#f59e0b':a.t===3?'#ffffff':a.t===2?'#cfd8e3':'#7d8695',fillColor:isD?'#10b981':isA?'#f59e0b':a.t>=2?'#00a8e8':'#4b5260',fillOpacity:.95});
     mk.on('click',()=>openAp(a));mk.addTo(FP.layer);
     if((force||(a.t===3&&z>=5)||(a.t===2&&z>=7)||z>=10)&&lab<140){lab++;L.tooltip({permanent:true,direction:'right',className:'ap-lbl',offset:[7,0],interactive:false}).setLatLng([a.lat,a.lon]).setContent(esc(a.ident)).addTo(FP.lbls);}};
   for(const a of DB.airports){if(a.t<minT||(z<8&&a.t===1&&a.maxLen<900))continue;if(!b.contains([a.lat,a.lon]))continue;if(++n>2500)break;draw(a,false);}
@@ -1783,7 +1906,7 @@ function updateFP(){
   if(FP.route)FP.route.clearLayers();
   if(a&&d){const dist=nm(gcDist(d,a)),h=dist/cruiseKt();$('stDist').textContent=Math.round(dist).toLocaleString('en-US')+' nm';
     $('stTime').textContent=Math.floor(h)+'h '+String(Math.round((h%1)*60)).padStart(2,'0')+'m';$('stCrs').textContent=String(Math.round((gcBearing(d,a)/DEG+360)%360)).padStart(3,'0')+'°';
-    if(FP.map)L.polyline(gcPoints(d,a,64),{color:'#ffffff',weight:2,opacity:.85,dashArray:'6 6',interactive:false}).addTo(FP.route);}
+    if(FP.map)L.polyline(gcPoints(d,a,64),{color:'#00a8e8',weight:2.5,opacity:.95,dashArray:'8 6',interactive:false}).addTo(FP.route);}
   $('sumRoute').textContent=(d?d.ident:$('apt').value.trim().toUpperCase()||'—')+(a?' → '+a.ident:'');
   const sp=SPAWNS.find(s=>s.id===selSpawn);let st=sp?sp.n:'';if(selSpawn==='gate'&&$('gateSel').selectedOptions[0]&&$('gateSel').value!=='')st=$('gateSel').selectedOptions[0].text;
   else if(selSpawn!=='gate'&&$('rwy').selectedOptions[0]&&!$('rwy').disabled)st+=' · '+$('rwy').selectedOptions[0].text.split(' · ')[0];$('sumStart').textContent=st;
