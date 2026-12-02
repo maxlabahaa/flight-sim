@@ -6,97 +6,183 @@
 <title>World Flight Sim</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* Layout: full-screen 3D view, glass-cockpit panels in the corners, menu as a centered dispatch sheet. Single dark look by design. */
+/* Layout: full-screen 3D view with slim glass instrument panels; the menu is a full-screen "world map" shell (top tabs, map with a floating flight-plan panel, bottom summary bar), modelled on modern sim front-ends. Single dark look by design. */
 :root{
-  --bg:#0b1420; --panel:rgba(9,17,28,.72); --panel-solid:#111d2c; --line:rgba(150,185,225,.20);
-  --text:#e9f0f8; --muted:#93a7bf; --accent:#4fd1c5; --accent-ink:#06201d;
-  --ok:#5fe08f; --warn:#ffb648; --danger:#ff5b5b;
-  --f-display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
-  --f-body:"Barlow",system-ui,"Segoe UI",Roboto,sans-serif;
+  --bg:#07090d; --glass:rgba(11,14,19,.86); --glass2:#131820; --field:#0b0e13; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
+  --text:#eef1f5; --muted:#8b94a3; --dim:#5d6573; --sel:#4cc2ff; --dep:#7be38f; --arr:#ffb547;
+  --ok:#7be38f; --warn:#ffb547; --danger:#ff6161;
+  --f-ui:"Manrope",system-ui,"Segoe UI",Roboto,sans-serif;
+  --f-num:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
   color-scheme:dark;
 }
 [hidden]{display:none!important}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.4 var(--f-body)}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.45 var(--f-ui)}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
-.hud{position:fixed;pointer-events:none;font-family:var(--f-display);font-variant-numeric:tabular-nums;z-index:5}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;backdrop-filter:blur(3px)}
-#left{left:12px;top:12px;width:180px}
-#right{right:12px;top:12px;width:200px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+
+/* ---------- in-flight HUD ---------- */
+.hud{position:fixed;pointer-events:none;font-family:var(--f-num);font-variant-numeric:tabular-nums;z-index:5}
+.box{background:var(--glass);border:1px solid var(--line);border-radius:4px;padding:8px 12px;backdrop-filter:blur(6px)}
+#left{left:12px;top:12px;width:176px}
+#right{right:12px;top:12px;width:196px}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:1px 0}
-.k{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.k{color:var(--muted);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
 .v{font-weight:600;font-size:16px}
 .big .v{font-size:24px;font-weight:700}
-.big .u{font-size:12px;color:var(--muted);margin-left:3px;font-weight:500}
+.big .u{font-size:11.5px;color:var(--muted);margin-left:3px;font-weight:600}
 .sep{height:1px;background:var(--line);margin:5px 0}
 .ok{color:var(--ok)} .amb{color:var(--warn)} .bad{color:var(--danger)} .dim{color:var(--muted)}
-#pname{font-weight:700;font-size:15px;letter-spacing:.04em;color:var(--accent);margin-bottom:3px}
-#adiWrap{left:50%;bottom:12px;transform:translateX(-50%);padding:6px;border-radius:50%}
-#adi{display:block;width:150px;height:150px}
-#navWrap{right:12px;bottom:12px;padding:6px 6px 4px;width:204px}
-#navc{display:block;width:190px;height:190px;border-radius:4px;background:#0d1826}
-#navInfo{font-size:12.5px;color:var(--muted);padding:4px 2px 0;line-height:1.35}
+#pname{font-weight:700;font-size:14px;letter-spacing:.03em;margin-bottom:4px;color:var(--text)}
+#adiWrap{left:50%;bottom:12px;transform:translateX(-50%);padding:5px;border-radius:50%}
+#adi{display:block;width:146px;height:146px}
+#navWrap{right:12px;bottom:12px;padding:6px 6px 5px;width:204px}
+#navc{display:block;width:190px;height:190px;border-radius:2px;background:#090c11}
+#navInfo{font-size:12.5px;color:var(--muted);padding:5px 2px 0;line-height:1.35}
 #navInfo b{color:var(--text);font-weight:600}
+#navInfo .dest{color:#e879f9}
 #hint{left:12px;bottom:30px;font-size:13px;color:var(--muted)}
 #hint b{color:var(--text);font-weight:600}
-#attr{left:12px;bottom:8px;font-size:11px;color:rgba(220,230,245,.7);font-family:var(--f-body)}
+#attr{left:12px;bottom:8px;font-size:11px;color:rgba(220,230,245,.6);font-family:var(--f-ui)}
 #loadBadge{left:12px;bottom:52px;font-size:13px;color:var(--warn)}
-#warn{left:50%;top:20%;transform:translateX(-50%);font-size:30px;font-weight:700;letter-spacing:.12em;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.6)}
-#toast{left:50%;top:12px;transform:translateX(-50%);font-size:17px;font-weight:600;padding:6px 14px;opacity:0;transition:opacity .3s}
+#warn{left:50%;top:20%;transform:translateX(-50%);font-size:30px;font-weight:700;letter-spacing:.14em;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#toast{left:50%;top:12px;transform:translateX(-50%);font-family:var(--f-ui);font-size:14px;font-weight:600;padding:7px 14px;opacity:0;transition:opacity .3s}
 #toast.show{opacity:1}
-#yoke{left:50%;top:50%;width:140px;height:140px;margin:-70px 0 0 -70px;border:1.5px solid rgba(255,255,255,.35);border-radius:50%}
-#yoke::before,#yoke::after{content:"";position:absolute;background:rgba(255,255,255,.25)}
+#rateBadge{left:50%;top:52px;transform:translateX(-50%);font-size:15px;font-weight:700;color:var(--warn);letter-spacing:.12em}
+#yoke{left:50%;top:50%;width:140px;height:140px;margin:-70px 0 0 -70px;border:1.5px solid rgba(255,255,255,.3);border-radius:50%}
+#yoke::before,#yoke::after{content:"";position:absolute;background:rgba(255,255,255,.22)}
 #yoke::before{left:69px;top:10px;width:1px;height:120px}#yoke::after{top:69px;left:10px;height:1px;width:120px}
-#yokeDot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px rgba(0,0,0,.6)}
-#previewWrap{position:relative;margin-top:12px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 30%,#5d86b3 0%,#2a4566 55%,#162436 100%)}
-#preview{display:block;width:100%;height:240px}
-#previewName{position:absolute;left:14px;top:10px;font-family:var(--f-display);font-weight:700;font-size:20px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-#previewMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px;color:var(--text);text-shadow:0 1px 4px rgba(0,0,0,.8)}
-h3.grp{font-family:var(--f-display);font-size:14px;font-weight:600;color:var(--text);margin:12px 0 6px}
-.cards.small{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
-.cards.small .card{padding:9px 12px}.cards.small .card .t{font-size:16px}
-.livs{max-height:200px;overflow-y:auto;padding:2px}
-input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;padding:0}
-#rateBadge{left:50%;top:56px;transform:translateX(-50%);font-size:15px;font-weight:700;color:var(--warn);letter-spacing:.1em}
-.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(5,10,18,.55);overflow-y:auto;padding:20px 16px}
-.sheet{background:var(--panel-solid);border:1px solid var(--line);border-radius:12px;max-width:900px;width:100%;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.5);margin:auto}
-h1{font-family:var(--f-display);font-size:34px;margin:0;letter-spacing:.02em;text-wrap:balance}
-h1 span{color:var(--accent)}
-.sub{color:var(--muted);margin:4px 0 14px;max-width:70ch}
-h2{font-family:var(--f-display);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;font-weight:600}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
-.card{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:6px;min-width:0}
-.card:hover{border-color:rgba(79,209,197,.5)}
-.card:focus-visible,.chip:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.card[aria-pressed="true"]{border-color:var(--accent);background:rgba(79,209,197,.09)}
-.card .t{font-family:var(--f-display);font-size:19px;font-weight:700}
-.card .d{color:var(--muted);font-size:13px}
-.card .s{display:flex;flex-wrap:wrap;gap:4px 10px;font-family:var(--f-display);font-size:13px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px}
-.chip[aria-pressed="true"]{border-color:var(--accent);background:rgba(79,209,197,.12)}
-.fields{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-input,select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit}
-#apt{width:230px;text-transform:uppercase;font-family:var(--f-display);font-size:17px;font-weight:600;letter-spacing:.05em}
-#rwy{min-width:200px}
-.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
-.btn{all:unset;box-sizing:border-box;cursor:pointer;border-radius:8px;padding:10px 22px;font-family:var(--f-display);font-weight:700;font-size:17px;letter-spacing:.04em;border:1px solid var(--line)}
-.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.btn[disabled]{opacity:.5;cursor:default}
+#yokeDot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--text);box-shadow:0 0 6px rgba(0,0,0,.6)}
+
+/* ---------- shared controls ---------- */
+.lbl{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mt{margin-top:12px}
+.note{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+input,select{background:var(--field);border:1px solid var(--line2);border-radius:4px;padding:8px 10px;min-width:0}
+input::placeholder{color:var(--dim)}
+input[type=checkbox]{accent-color:var(--text);width:16px;height:16px;padding:0}
+.fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 label.q{display:flex;gap:8px;align-items:center;color:var(--muted)}
-.push{margin-left:auto}
-details{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
-summary{cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:15px}
-.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 24px;margin-top:10px}
-.keys div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed rgba(150,185,225,.12);padding:3px 0}
-kbd{font-family:var(--f-display);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:13px;white-space:nowrap}
-.note{color:var(--muted);font-size:12.5px;margin-top:8px}
-#dbStatus.err,#menuErr{color:var(--danger)}
-#crash .sheet,#loading .sheet{max-width:460px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line2);border-radius:4px;padding:6px 11px;font-size:12.5px;font-weight:600;color:#c6ccd6;background:rgba(255,255,255,.02)}
+.chip:hover{border-color:rgba(255,255,255,.35);color:var(--text)}
+.chip[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:#0b0e13}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-left:3px solid transparent;border-radius:4px;padding:10px 12px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:4px;min-width:0}
+.card:hover{background:rgba(255,255,255,.05)}
+.card[aria-pressed="true"]{border-left-color:var(--text);background:rgba(255,255,255,.08)}
+.card .t{font-weight:700;font-size:14.5px}
+.card .d{color:var(--muted);font-size:12.5px}
+.card .s{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:#aab2be}
+.cards.small{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.cards.small .card{padding:8px 10px}.cards.small .card .t{font-size:13.5px;font-weight:600}
+h3.grp{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;border-radius:4px;padding:11px 26px;font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line2);color:var(--text)}
+.btn:hover{border-color:rgba(255,255,255,.4)}
+.btn.primary{background:var(--text);color:#0b0e13;border-color:var(--text)}
+.btn.primary:hover{background:#fff}
+.btn[disabled]{opacity:.45;cursor:default}
+.link{all:unset;cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+.link:hover{color:var(--text)}
+.code{font-family:var(--f-num);font-weight:700;letter-spacing:.05em}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2px 28px}
+.keys div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}
+kbd{font-family:var(--f-num);font-size:13px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:3px;padding:0 6px;white-space:nowrap}
+
+/* ---------- main menu shell ---------- */
+#menu{position:fixed;inset:0;z-index:20;display:grid;grid-template-rows:54px minmax(0,1fr) 68px;background:var(--bg)}
+.topbar{display:flex;align-items:stretch;gap:26px;padding:0 20px;background:#0b0e13;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;font-weight:800;letter-spacing:.24em;font-size:12px;white-space:nowrap}
+.brand span{color:var(--muted);margin-left:.4em}
+.tabs{display:flex}
+.tab-btn{all:unset;cursor:pointer;padding:0 16px;display:flex;align-items:center;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab-btn:hover{color:var(--text)}
+.tab-btn[aria-selected="true"]{color:var(--text);border-bottom-color:var(--text)}
+.tb-right{margin-left:auto;display:flex;align-items:center;font-size:12px;color:var(--muted);text-align:right}
+.tb-right .err{color:var(--danger)}
+.tabpane{position:relative;min-height:0;overflow:hidden}
+/* world map */
+#wmap{position:absolute;inset:0;background:#0d1117}
+.fp{position:absolute;left:16px;top:16px;bottom:16px;width:340px;max-width:calc(100% - 32px);display:flex;flex-direction:column;background:var(--glass);border:1px solid var(--line);border-radius:6px;backdrop-filter:blur(10px);overflow-y:auto;z-index:600}
+.fp-sec{padding:14px 16px;border-bottom:1px solid var(--line)}
+.fp-sec:last-child{border-bottom:0}
+.apname{font-size:16px;font-weight:700;line-height:1.25}
+.apname .code{font-size:17px;margin-right:6px}
+.apsub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%}
+.dot.dep{background:var(--dep)}.dot.arr{background:var(--arr)}
+#apt{width:110px;text-transform:uppercase;font-family:var(--f-num);font-size:16px;font-weight:700;letter-spacing:.06em}
+#rwy,#arrRwy,#gateSel{flex:1;min-width:150px}
+#searchRes{display:flex;flex-direction:column;margin-top:6px}
+#searchRes button{all:unset;cursor:pointer;padding:7px 8px;border-radius:3px;display:flex;gap:10px;align-items:baseline;font-size:13px}
+#searchRes button:hover,#searchRes button:focus-visible{background:rgba(255,255,255,.07)}
+#searchRes .code{width:44px;flex:none}
+#searchRes small{color:var(--muted);margin-left:auto;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats .v{font-family:var(--f-num);font-size:20px;font-weight:700}
+#mapMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted);z-index:500}
+/* leaflet theming */
+.leaflet-container{background:#0d1117;font:inherit}
+.leaflet-control-zoom a,.leaflet-control-layers{background:var(--glass2)!important;color:var(--text)!important;border-color:var(--line2)!important}
+.leaflet-control-layers-expanded{color:var(--text);padding:8px 12px}
+.leaflet-control-attribution{background:rgba(11,14,19,.7)!important;color:var(--muted)!important}
+.leaflet-control-attribution a{color:#aab2be!important}
+.dark-pop .leaflet-popup-content-wrapper,.dark-pop .leaflet-popup-tip{background:var(--glass2);color:var(--text);border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.dark-pop .leaflet-popup-content-wrapper{border-radius:6px}
+.dark-pop .leaflet-popup-content{margin:12px 14px;font-size:13px;line-height:1.4}
+.dark-pop a.leaflet-popup-close-button{color:var(--muted)}
+.pop-h{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted)}
+.pop-n{font-size:15px;font-weight:700;margin:2px 0}
+.pop-s{color:var(--muted);font-size:12px}
+.pop-r{display:flex;flex-wrap:wrap;gap:4px 10px;margin:8px 0;font-family:var(--f-num);font-size:13px;color:#c6ccd6}
+.pop-b{display:flex;gap:6px;margin-top:10px}
+.pop-b button{all:unset;cursor:pointer;flex:1;text-align:center;padding:7px 8px;border-radius:4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line2)}
+.pop-b button[data-act=dep]:hover{border-color:var(--dep);color:var(--dep)}
+.pop-b button[data-act=arr]:hover{border-color:var(--arr);color:var(--arr)}
+.ap-lbl{background:transparent;border:0;box-shadow:none;color:#dfe6ee;font-family:var(--f-num);font-size:12px;font-weight:700;letter-spacing:.04em;text-shadow:0 1px 2px #000,0 0 4px #000;padding:0}
+.ap-lbl::before{display:none}
+/* aircraft */
+.ac-wrap{position:absolute;inset:0;display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr)}
+.ac-list{overflow-y:auto;padding:16px 16px 24px;border-right:1px solid var(--line)}
+.ac-main{display:flex;flex-direction:column;min-width:0;overflow-y:auto}
+#previewWrap{position:relative;flex:none;height:52vh;min-height:240px;background:radial-gradient(ellipse at 50% 35%,#2b3a4f 0%,#151c27 55%,#0b0e13 100%);border-bottom:1px solid var(--line)}
+#preview{display:block;width:100%;height:100%}
+#previewName{position:absolute;left:20px;top:16px;font-size:22px;font-weight:800;letter-spacing:.01em;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+#previewMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:13px;color:var(--muted)}
+.ac-liv{padding:16px 20px 24px}
+.livs{max-height:none}
+#fgLivSearch{width:240px;margin-bottom:10px}
+/* settings */
+.set-wrap{position:absolute;inset:0;overflow-y:auto;padding:28px max(20px,calc(50% - 440px)) 40px}
+.set-wrap section{margin-bottom:28px}
+.set-wrap .fields{gap:14px 24px}
+/* bottom bar */
+.bottombar{display:flex;align-items:center;gap:16px;padding:0 20px;background:#0b0e13;border-top:1px solid var(--line)}
+.sum{display:flex;gap:30px;align-items:center;min-width:0;flex:1;overflow:hidden}
+.sum>div{min-width:0}
+.sum .v{font-family:var(--f-ui);font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum .k{font-family:var(--f-ui);font-size:10.5px}
+#menuErr{color:var(--danger);font-size:13px;max-width:360px}
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(4,6,9,.72);overflow-y:auto;padding:20px 16px}
+.sheet{background:var(--glass2);border:1px solid var(--line2);border-radius:6px;max-width:820px;width:100%;padding:24px 26px;box-shadow:0 20px 60px rgba(0,0,0,.5);margin:auto}
+.sheet h1{font-size:22px;font-weight:800;margin:0 0 6px;letter-spacing:.01em}
+.sheet .sub{color:var(--muted);margin:0 0 14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+#crash .sheet,#loading .sheet{max-width:440px;text-align:center}
 #crash h1{color:var(--danger)}
-#help .sheet{max-width:780px}
+@media (max-width:900px){
+  .fp{top:auto;bottom:12px;left:12px;right:12px;width:auto;max-height:55%}
+  .ac-wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow-y:auto}
+  .ac-list{border-right:0;order:2;overflow:visible}.ac-main{overflow:visible}
+  #previewWrap{height:34vh}
+  .brand span,.sum>div:nth-child(3){display:none}
+  .topbar{gap:12px;padding:0 12px}.tab-btn{padding:0 10px}
+}
 @media (max-width:760px){#left,#right{width:150px;font-size:12px}.big .v{font-size:19px}#navWrap{display:none}#adi{width:110px;height:110px}#hint{display:none}}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -142,53 +228,117 @@ kbd{font-family:var(--f-display);background:rgba(255,255,255,.08);border:1px sol
 <div id="rateBadge" class="hud"></div>
 <div id="toast" class="hud box"></div>
 
-<div id="menu" class="overlay">
-  <div class="sheet" role="dialog" aria-labelledby="mt">
-    <h1 id="mt">World <span>Flight Sim</span></h1>
-    <p class="sub">The whole planet from satellite photos and real elevation data, with every airport in the world. Pick an airport, an aircraft and a livery, then fly anywhere. Use time warp for long flights.</p>
-    <h2>Departure</h2>
-    <div class="fields">
-      <input id="apt" list="aptList" value="ENGM" autocomplete="off" spellcheck="false" aria-label="Airport code or coordinates">
-      <select id="rwy" aria-label="Runway"></select>
+<div id="menu" role="dialog" aria-label="Main menu">
+  <header class="topbar">
+    <div class="brand">WORLD FLIGHT<span>SIM</span></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn" role="tab" data-tab="map" aria-selected="true">World map</button>
+      <button class="tab-btn" role="tab" data-tab="aircraft" aria-selected="false">Aircraft</button>
+      <button class="tab-btn" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+    </nav>
+    <div class="tb-right"><span id="dbStatus">Loading airports…</span></div>
+  </header>
+
+  <section class="tabpane" id="tab-map" role="tabpanel">
+    <div id="wmap"></div>
+    <div id="mapMsg" hidden>The world map could not load. You can still type an airport code in the flight plan.</div>
+    <aside class="fp" aria-label="Flight plan">
+      <div class="fp-sec">
+        <div class="lbl">Find an airport</div>
+        <input id="mapSearch" placeholder="Name, city, ICAO or IATA code" autocomplete="off" spellcheck="false" aria-label="Search airports" style="width:100%">
+        <div id="searchRes"></div>
+      </div>
+      <div class="fp-sec">
+        <div class="lbl"><span>Departure</span><span class="dot dep"></span></div>
+        <div class="apname" id="depName">—</div>
+        <div class="apsub" id="depSub"></div>
+        <div class="fields mt">
+          <input id="apt" list="aptList" value="ENGM" autocomplete="off" spellcheck="false" aria-label="Departure airport code or coordinates">
+          <select id="rwy" aria-label="Departure runway"></select>
+        </div>
+        <datalist id="aptList"></datalist>
+        <div class="lbl mt">Start position</div>
+        <div class="chips" id="spawns"></div>
+        <div id="gateWrap" hidden style="margin-top:10px">
+          <div class="fields"><select id="gateSel" aria-label="Gate"></select></div>
+          <p class="note" id="gateNote"></p>
+        </div>
+      </div>
+      <div class="fp-sec">
+        <div class="lbl"><span>Arrival</span><span><button class="link" id="arrClear" hidden>Clear</button> <span class="dot arr"></span></span></div>
+        <div class="apname" id="arrName">Not set</div>
+        <div class="apsub" id="arrSub">Click an airport on the map and choose "Set arrival".</div>
+        <div class="fields mt"><select id="arrRwy" aria-label="Arrival runway" hidden></select></div>
+      </div>
+      <div class="fp-sec" id="fpStatsSec" hidden>
+        <div class="stats">
+          <div><div class="k">Distance</div><div class="v" id="stDist">—</div></div>
+          <div><div class="k">Est. time</div><div class="v" id="stTime">—</div></div>
+          <div><div class="k">Course</div><div class="v" id="stCrs">—</div></div>
+        </div>
+        <p class="note">In flight, press <kbd>N</kbd> to let the autopilot fly towards the arrival airport.</p>
+      </div>
+    </aside>
+  </section>
+
+  <section class="tabpane" id="tab-aircraft" role="tabpanel" hidden>
+    <div class="ac-wrap">
+      <div class="ac-list">
+        <div class="chips" id="srcChips">
+          <button class="chip" data-src="fg" aria-pressed="true">Real aircraft</button>
+          <button class="chip" data-src="anim" aria-pressed="false">Animated models</button>
+        </div>
+        <div id="fgCards"></div>
+        <div class="cards" id="planes" hidden style="margin-top:14px"></div>
+      </div>
+      <div class="ac-main">
+        <div id="previewWrap"><canvas id="preview" aria-label="Selected aircraft preview"></canvas><div id="previewName"></div><div id="previewMsg"></div></div>
+        <div class="ac-liv">
+          <div id="fgPanel">
+            <div id="fgVarWrap" hidden><div class="lbl">Version</div><div class="chips" id="fgVars" style="margin-bottom:16px"></div></div>
+            <div class="lbl"><span>Livery <span id="fgLivCount" style="text-transform:none;letter-spacing:0;font-weight:600"></span></span></div>
+            <input id="fgLivSearch" placeholder="Search airline…" aria-label="Search liveries" autocomplete="off">
+            <div class="chips livs" id="fgLivs"></div>
+            <p class="note" id="fgNote">Models and liveries from the FlightGear project. The gear goes up and down; flaps and spoilers don't move on these.</p>
+          </div>
+          <label class="q" for="livery" id="livWrap" hidden>Livery <select id="livery"></select></label>
+        </div>
+      </div>
     </div>
-    <datalist id="aptList"></datalist>
-    <p class="note" id="dbStatus">Loading the world airport database…</p>
-    <h2>Start position</h2>
-    <div class="chips" id="spawns"></div>
-    <div id="gateWrap" class="fields" hidden style="margin-top:10px"><label class="q" for="gateSel">Gate <select id="gateSel"></select></label><span class="note" id="gateNote" style="margin:0"></span></div>
-    <h2>Aircraft</h2>
-    <div class="chips" id="srcChips">
-      <button class="chip" data-src="fg" aria-pressed="true">Real aircraft + airline liveries</button>
-      <button class="chip" data-src="anim" aria-pressed="false">Animated models (moving flaps &amp; spoilers)</button>
+  </section>
+
+  <section class="tabpane" id="tab-settings" role="tabpanel" hidden>
+    <div class="set-wrap">
+      <section>
+        <div class="lbl">Graphics</div>
+        <div class="fields"><label class="q" for="quality">Quality <select id="quality"><option value="low">Low (old PCs)</option><option value="medium" selected>Medium</option><option value="high">High (sharpest)</option></select></label></div>
+      </section>
+      <section>
+        <div class="lbl">Controls</div>
+        <div class="fields">
+          <label class="q" for="ctlMode">Steering <select id="ctlMode"><option value="kb">Keyboard (arrows)</option><option value="mouse">Mouse (move to steer)</option></select></label>
+          <label class="q" for="invP"><input type="checkbox" id="invP"> Invert pitch (↓ = nose up)</label>
+          <label class="q" for="invC"><input type="checkbox" id="invC"> Invert camera drag</label>
+        </div>
+      </section>
+      <section>
+        <div class="lbl">Keyboard</div>
+        <div class="keys" id="keys1"></div>
+      </section>
+      <p class="note">Imagery © Esri, Maxar, Earthstar Geographics · Elevation: AWS Terrain Tiles (Mapzen) · Airports: OurAirports · Gates: © OpenStreetMap contributors · Aircraft: FlightGear (GPL)</p>
     </div>
-    <div id="previewWrap"><canvas id="preview" aria-label="Selected aircraft preview"></canvas><div id="previewName"></div><div id="previewMsg"></div></div>
-    <div id="fgPanel" style="margin-top:6px">
-      <div id="fgCards"></div>
-      <div id="fgVarWrap" hidden><h2>Version</h2><div class="chips" id="fgVars"></div></div>
-      <h2>Livery <span id="fgLivCount" class="dim" style="text-transform:none;letter-spacing:0"></span></h2>
-      <input id="fgLivSearch" placeholder="Search airline…" aria-label="Search liveries" autocomplete="off" style="width:220px;margin-bottom:8px">
-      <div class="chips livs" id="fgLivs"></div>
-      <p class="note" id="fgNote">Models and liveries from the FlightGear project. On these, the gear goes up and down but flaps and spoilers don't move.</p>
+  </section>
+
+  <footer class="bottombar">
+    <div class="sum">
+      <div><div class="k">Aircraft</div><div class="v" id="sumAc">—</div></div>
+      <div><div class="k">Route</div><div class="v" id="sumRoute">—</div></div>
+      <div><div class="k">Start</div><div class="v" id="sumStart">—</div></div>
     </div>
-    <div class="cards" id="planes" hidden></div>
-    <div class="actions">
-      <label class="q" for="livery" id="livWrap" hidden>Livery <select id="livery"></select></label>
-      <label class="q push" for="quality">Graphics <select id="quality"><option value="low">Low (old PCs)</option><option value="medium" selected>Medium</option><option value="high">High (sharpest)</option></select></label>
-    </div>
-    <h2>Controls</h2>
-    <div class="fields">
-      <label class="q" for="ctlMode">Steering <select id="ctlMode"><option value="kb">Keyboard (arrows)</option><option value="mouse">Mouse (move to steer)</option></select></label>
-      <label class="q" for="invP"><input type="checkbox" id="invP"> Invert pitch (↓ = nose up, like real planes)</label>
-      <label class="q" for="invC"><input type="checkbox" id="invC"> Invert camera drag</label>
-    </div>
-    <div class="actions">
-      <button class="btn primary" id="fly">Fly</button>
-      <button class="btn" id="resume" hidden>Resume</button>
-      <span id="menuErr"></span>
-    </div>
-    <details><summary>Controls</summary><div class="keys" id="keys1"></div></details>
-    <p class="note">Tip: type an ICAO code (ENBR, KJFK, EGLL, LOWI…) or coordinates like <b>61.5, 7.9</b> to start in the air anywhere. Scenery streams from the internet, so a slow network shows blurry ground for a few seconds.</p>
-  </div>
+    <span id="menuErr" role="alert"></span>
+    <button class="btn" id="resume" hidden>Resume</button>
+    <button class="btn primary" id="fly">Fly</button>
+  </footer>
 </div>
 
 <div id="loading" class="overlay" hidden><div class="sheet"><h1>Loading scenery</h1><p class="sub" id="loadMsg" style="margin-inline:auto">Downloading satellite photos and terrain…</p></div></div>
@@ -196,6 +346,7 @@ kbd{font-family:var(--f-display);background:rgba(255,255,255,.08);border:1px sol
 <div id="crash" class="overlay" hidden><div class="sheet"><h1>Crashed</h1><p class="sub" id="crashMsg" style="margin-inline:auto"></p>
   <div class="actions" style="justify-content:center"><button class="btn primary" id="crRestart">Restart (R)</button><button class="btn" id="crMenu">Menu (Esc)</button></div></div></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
@@ -262,11 +413,17 @@ function rawHeightMerc(mx,my){
 }
 
 /* =============== airports database & runway flattening =============== */
-const DB={runways:[],byAirport:new Map(),ready:false,failed:false};
+const DB={runways:[],byAirport:new Map(),airports:[],apBy:new Map(),ready:false,failed:false};
 function parseCSVLine(line){const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];
   if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
   else{if(c==='"')q=true;else if(c===','){out.push(cur);cur='';}else cur+=c;}}out.push(cur);return out;}
-const dbPromise=fetch('https://davidmegginson.github.io/ourairports-data/runways.csv').then(r=>{if(!r.ok)throw new Error('http');return r.text();}).then(txt=>{
+function dbAddRunway(r){DB.runways.push(r);let a=DB.byAirport.get(r.ap);if(!a){a=[];DB.byAirport.set(r.ap,a);}a.push(r);}
+const dbPromise=fetch('airports.json').then(r=>{if(!r.ok)throw new Error('http');return r.json();}).then(j=>{
+  DB.airports=j.a.map(a=>({ident:a[0],name:a[1],lat:a[2],lon:a[3],t:a[4],city:a[5],cc:a[6],iata:a[7],elev:a[8],maxLen:0}));
+  for(const x of j.r){const ap=DB.airports[x[0]];dbAddRunway({ap:ap.ident,len:x[1],wid:x[2]||30,surf:x[3],le:{id:x[4]||'?',lat:x[5],lon:x[6]},he:{id:x[7]||'?',lat:x[8],lon:x[9]}});if(x[1]>ap.maxLen)ap.maxLen=x[1];}
+  DB.apBy=new Map(DB.airports.map(a=>[a.ident,a]));DB.ready=true;
+}).catch(()=>loadRunwaysCSV());
+function loadRunwaysCSV(){return fetch('https://davidmegginson.github.io/ourairports-data/runways.csv').then(r=>{if(!r.ok)throw new Error('http');return r.text();}).then(txt=>{
   const lines=txt.split('\n'),hd=parseCSVLine(lines[0].replace('\r','')),ix=n=>hd.indexOf(n);
   const I={ap:ix('airport_ident'),len:ix('length_ft'),wid:ix('width_ft'),surf:ix('surface'),closed:ix('closed'),
     lid:ix('le_ident'),llat:ix('le_latitude_deg'),llon:ix('le_longitude_deg'),lel:ix('le_elevation_ft'),hid:ix('he_ident'),hlat:ix('he_latitude_deg'),hlon:ix('he_longitude_deg'),hel:ix('he_elevation_ft')};
@@ -275,9 +432,11 @@ const dbPromise=fetch('https://davidmegginson.github.io/ourairports-data/runways
     const r={ap:f[I.ap].toUpperCase(),len:(+f[I.len]||0)*.3048,wid:(+f[I.wid]||98)*.3048,surf:(f[I.surf]||'').toUpperCase(),
       le:{id:f[I.lid]||'?',lat:+f[I.llat],lon:+f[I.llon]},he:{id:f[I.hid]||'?',lat:+f[I.hlat],lon:+f[I.hlon]}};
     if(!isFinite(r.le.lat)||!isFinite(r.he.lat))continue;
-    DB.runways.push(r);let a=DB.byAirport.get(r.ap);if(!a){a=[];DB.byAirport.set(r.ap,a);}a.push(r);}
-  DB.ready=true;
-}).catch(()=>{DB.failed=true;});
+    dbAddRunway(r);}
+  for(const [id,rws] of DB.byAirport){const m=Math.max(...rws.map(r=>r.len)),r0=rws[0];
+    DB.airports.push({ident:id,name:id,lat:(r0.le.lat+r0.he.lat)/2,lon:(r0.le.lon+r0.he.lon)/2,t:m>2500?3:m>1500?2:1,city:'',cc:'',iata:'',elev:0,maxLen:m});}
+  DB.apBy=new Map(DB.airports.map(a=>[a.ident,a]));DB.ready=true;
+}).catch(()=>{DB.failed=true;});}
 
 const RW={list:[],grid:new Map(),cell:4000};
 function buildLocalRunways(){
@@ -1096,6 +1255,7 @@ function autopilot(dt){
   if(sim.onGround&&ap.on){ap.on=false;toast('Autopilot disconnected');}
   const f=tmp.fwd,u=tmp.up,r=tmp.right,roll=Math.atan2(-r.y,u.y),th=Math.asin(clamp(f.y,-1,1)),hdg=Math.atan2(f.x,-f.z);
   if(ap.on){
+    if(ap.nav&&sim.dest){const ll=localToLatLon(sim.pos.x,sim.pos.z);ap.hdg=gcBearing(ll,sim.dest);}
     let he=ap.hdg-hdg;he=Math.atan2(Math.sin(he),Math.cos(he));
     const bank=clamp(he*1.6,-25*DEG,25*DEG),p=-sim.omega.z;sim.ctl.ail=clamp((bank-roll)*2.2-p*.9,-1,1);
     const V=Math.max(sim.vel.length(),30),vsT=clamp((ap.alt-sim.pos.y)*.08,-12,10);
@@ -1304,7 +1464,10 @@ function onKey(code){
       sim.canopyCmd=!sim.canopyCmd;toast(sim.canopyCmd?'Canopy open':'Canopy closed');break;
     case 'KeyZ':{const ap=sim.ap;if(!ap.on&&sim.onGround){toast('Autopilot works in the air only');break;}
       ap.on=!ap.on;if(ap.on){ap.hdg=Math.atan2(tmp.fwd.x,-tmp.fwd.z);ap.alt=Math.round(sim.pos.y*3.28084/100)*100/3.28084;toast('Autopilot on: holding heading and altitude. Arrows change the targets');}
-      else toast('Autopilot off');break;}
+      else{ap.nav=false;toast('Autopilot off');}break;}
+    case 'KeyN':{const ap=sim.ap;if(!sim.dest){toast('No arrival airport. Pick one on the world map (Esc)');break;}if(sim.onGround){toast('NAV works in the air only');break;}
+      if(!ap.on){ap.on=true;ap.alt=Math.round(sim.pos.y*3.28084/100)*100/3.28084;}ap.nav=!ap.nav;
+      toast(ap.nav?'NAV: autopilot flies towards '+sim.dest.ident+'. ↑/↓ change altitude':'NAV off: holding heading');break;}
     case 'KeyK':{const ap=sim.ap;ap.at=!ap.at;if(ap.at){ap.spd=Math.max(sim.def.vApp,sim.vel.length()*Math.sqrt(sim.rho/1.225));toast('Auto-throttle on: holding '+Math.round(ap.spd*1.94384)+' kt. W/S change it');}else toast('Auto-throttle off');break;}
   }
 }
@@ -1389,7 +1552,10 @@ function drawNav(hdgRad){
     if(Math.max(x1,x2)<0||Math.min(x1,x2)>S||Math.max(y1,y2)<0||Math.min(y1,y2)>S)continue;
     const big=w.L>1500;c.strokeStyle=big?'#e9f0f8':'rgba(200,215,235,.55)';c.lineWidth=big?4:2.5;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
     if(!seen.has(w.r.ap)&&seen.size<40&&(big||range<25000)){seen.add(w.r.ap);c.fillStyle=big?'#4fd1c5':'rgba(160,190,220,.8)';c.font=(big?'700 15px':'600 13px')+' Arial';c.fillText(w.r.ap,(x1+x2)/2,(y1+y2)/2-9);}}
-  if(sim.ap.on){c.strokeStyle='rgba(255,182,72,.7)';c.lineWidth=2;c.setLineDash([8,8]);c.beginPath();c.moveTo(C,C);c.lineTo(C+Math.sin(sim.ap.hdg)*(C-10),C-Math.cos(sim.ap.hdg)*(C-10));c.stroke();c.setLineDash([]);}
+  if(sim.dest){const ll=localToLatLon(p.x,p.z),b=gcBearing(ll,sim.dest),dpx=Math.min(C-10,gcDist(ll,sim.dest)*sc),tx=C+Math.sin(b)*dpx,ty=C-Math.cos(b)*dpx;
+    c.strokeStyle='#e879f9';c.lineWidth=2.5;c.beginPath();c.moveTo(C,C);c.lineTo(tx,ty);c.stroke();
+    if(dpx<C-10){c.fillStyle='#e879f9';c.beginPath();c.arc(tx,ty,6,0,7);c.fill();}c.fillStyle='#f0abfc';c.font='700 14px Arial';c.fillText(sim.dest.ident,tx+(Math.sin(b)>0?-26:26),ty+(Math.cos(b)>0?18:-10));}
+  if(sim.ap.on&&!sim.ap.nav){c.strokeStyle='rgba(255,182,72,.7)';c.lineWidth=2;c.setLineDash([8,8]);c.beginPath();c.moveTo(C,C);c.lineTo(C+Math.sin(sim.ap.hdg)*(C-10),C-Math.cos(sim.ap.hdg)*(C-10));c.stroke();c.setLineDash([]);}
   c.translate(C,C);c.rotate(hdgRad);c.fillStyle='#ffde3b';c.strokeStyle='#111';c.lineWidth=2;
   c.beginPath();c.moveTo(0,-16);c.lineTo(10,12);c.lineTo(0,6);c.lineTo(-10,12);c.closePath();c.fill();c.stroke();c.setTransform(1,0,0,1,0,0);
 }
@@ -1417,7 +1583,7 @@ function updateHUD(dt){
   if(!d.spoilerName)setV('spl','—','dim');else setV('spl',sim.spoilerPos>.05?(sim.groundSpl?'GROUND':'OUT'):'IN',sim.spoilerPos>.05?'amb':'');
   setV('brk',sim.pushback?'PUSHBACK':sim.parking?'PARK':(sim.brakeAmt>0?'ON':'OFF'),sim.pushback||sim.parking||sim.brakeAmt?'amb':'');
   setV('trim',(sim.trim>=0?'+':'')+(sim.trim*100).toFixed(0)+(sim.autotrim?' auto':''));setV('camname',CAMS[cam.mode]);
-  const ap=sim.ap;setV('ap',ap.on?(String(Math.round(((ap.hdg/DEG)%360+360)%360)).padStart(3,'0')+'° '+(Math.round(ap.alt*3.28084/100)*100).toLocaleString('en-US')):'OFF',ap.on?'ok':'');
+  const ap=sim.ap;setV('ap',ap.on?(ap.nav?'NAV ':'')+(String(Math.round(((ap.hdg/DEG)%360+360)%360)).padStart(3,'0')+'° '+(Math.round(ap.alt*3.28084/100)*100).toLocaleString('en-US')):'OFF',ap.on?'ok':'');
   setV('at',ap.at?Math.round(ap.spd*1.94384)+' kt':'OFF',ap.at?'ok':'');setV('rate',sim.rate+'×',sim.rate>1?'amb':'');
   $('rateBadge').textContent=sim.rate>1?'TIME WARP '+sim.rate+'×':'';
   let w='',wc='bad';const air=!sim.onGround&&sim.airTime>1;
@@ -1429,7 +1595,9 @@ function updateHUD(dt){
   const we=$('warn'),blink=(performance.now()%700)<450;we.textContent=w&&(blink||wc==='amb')?w:'';we.className='hud '+wc;
   nearT-=1/10;if(nearT<=0){updateNearest();nearT=2;}
   const ll=localToLatLon(sim.pos.x,sim.pos.z);
-  $('navInfo').innerHTML=`<b>${Math.abs(ll.lat).toFixed(3)}°${ll.lat>=0?'N':'S'} ${Math.abs(ll.lon).toFixed(3)}°${ll.lon>=0?'E':'W'}</b>`+(nearest?`<br>Nearest: <b>${esc(nearest.ap)}</b> ${(nearest.dist/1852).toFixed(1)} nm · ${String(Math.round(nearest.brg)%360).padStart(3,'0')}°`:'');
+  $('navInfo').innerHTML=`<b>${Math.abs(ll.lat).toFixed(3)}°${ll.lat>=0?'N':'S'} ${Math.abs(ll.lon).toFixed(3)}°${ll.lon>=0?'E':'W'}</b>`+(nearest?`<br>Nearest: <b>${esc(nearest.ap)}</b> ${(nearest.dist/1852).toFixed(1)} nm · ${String(Math.round(nearest.brg)%360).padStart(3,'0')}°`:'')
+    +(sim.dest?(()=>{const dm=gcDist(ll,sim.dest),gsk=Math.hypot(sim.vel.x,sim.vel.z)*1.94384,eta=gsk>40?nm(dm)/gsk*60:null;
+      return `<br><span class="dest">To <b class="dest">${esc(sim.dest.ident)}</b> ${nm(dm)>=10?Math.round(nm(dm)):nm(dm).toFixed(1)} nm · ${String(Math.round((gcBearing(ll,sim.dest)/DEG+360)%360)).padStart(3,'0')}°${eta!==null?' · '+(eta>=60?Math.floor(eta/60)+'h ':'')+Math.round(eta%60)+' min':''}</span>`;})():'');
   drawNav(hdg*DEG);
   const pend=net.q.length+net.active;$('loadBadge').textContent=pend>6?'Loading scenery… '+pend:'';
 }
@@ -1441,7 +1609,7 @@ $('invP').onchange=e=>{SET.invertPitch=e.target.checked;saveSet();};
 $('invC').onchange=e=>{SET.invertCam=e.target.checked;saveSet();};
 syncSettingsUI();
 const KEYS=[['Nose up / down','↑ / ↓ (invert in menu)'],['Mouse steering on/off','Y'],['Look around (mouse steering)','Right-drag'],['Zoom in / out','Mouse wheel'],['Roll left / right','← / →'],['Rudder / nose-wheel steering','A / D'],['Throttle up / down','W / S'],['Landing gear','G'],['Flaps down / up','F / V'],
-  ['Spoilers / speed brake','B'],['Wheel brakes (hold)','Space'],['Parking brake','P'],['Pushback (at the gate)','U'],['Thrust reversers','Q'],['Time warp faster / slower','+ / −'],['Autopilot (heading + altitude)','Z'],
+  ['Spoilers / speed brake','B'],['Wheel brakes (hold)','Space'],['Parking brake','P'],['Pushback (at the gate)','U'],['Thrust reversers','Q'],['Time warp faster / slower','+ / −'],['Autopilot (heading + altitude)','Z'],['Autopilot NAV to arrival airport','N'],
   ['Autopilot targets','Arrows while AP is on'],['Auto-throttle (speed hold)','K'],['Trim nose down / up',', / .'],['Auto-trim on/off','T'],['Canopy (fighter)','O'],['Change camera','C'],
   ['Look around / zoom','Drag mouse / wheel'],['Restart','R'],['Sound on/off','M'],['Menu / pause','Esc'],['Help','H'],['Gamepad','Sticks · RT/LT throttle · A gear · X/Y flaps']];
 ['keys1','keys2'].forEach(id=>{$(id).innerHTML=KEYS.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('');});
@@ -1455,7 +1623,7 @@ function renderMenu(){
   $('planes').innerHTML=Object.keys(DEF).map(k=>{const d=DEF[k];return `<button class="card" data-p="${k}" aria-pressed="${k===selPlane}"><span class="t">${d.name}</span><span class="d">${d.desc}</span><span class="s">${d.stats.map(s=>`<span>${s}</span>`).join('')}</span></button>`;}).join('');
   $('spawns').innerHTML=SPAWNS.map(s=>`<button class="chip" data-s="${s.id}" aria-pressed="${s.id===selSpawn}">${s.n}</button>`).join('');
   $('planes').querySelectorAll('.card').forEach(b=>b.onclick=()=>{selPlane=b.dataset.p;selLivery=0;renderMenu();pvUpdate();});
-  $('spawns').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{selSpawn=b.dataset.s;renderMenu();loadGates();});
+  $('spawns').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{selSpawn=b.dataset.s;renderMenu();loadGates();try{updateFP();}catch(e){}});
   $('gateWrap').hidden=selSpawn!=='gate';
   $('livery').innerHTML=DEF[selPlane].liveries.map((l,i)=>`<option value="${i}"${i===selLivery?' selected':''}>${l.n}</option>`).join('');
 }
@@ -1472,7 +1640,7 @@ function pvShow(md,name){
   const gH=-Math.min(...md.contacts.filter(c=>c.kind==='gear').map(c=>c.p.y)),o=new THREE.Group(),c=md.root.clone();
   c.position.set(0,gH,0);c.quaternion.identity();c.traverse(x=>{if(x.isSprite)x.visible=false;});o.add(c);PV.obj=o;PV.scene.add(o);
   const d=Math.max(md.len,md.span);PV.disc.scale.setScalar(md.span*.55);PV.disc.position.y=.02;
-  PV.cam.position.set(d*.74,d*.28+gH*.5,d*.74);PV.cam.lookAt(0,gH*.7,0);$('previewName').textContent=name||'';
+  PV.cam.position.set(d*.86,d*.3+gH*.5,d*.86);PV.cam.lookAt(0,gH*.7,0);$('previewName').textContent=name||'';
 }
 function pvRender(dt){
   if(!PV.r||!PV.obj||!menuOpen)return;const cv=$('preview'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
@@ -1480,7 +1648,7 @@ function pvRender(dt){
   PV.obj.rotation.y+=dt*.45;PV.r.render(PV.scene,PV.cam);
 }
 async function pvUpdate(){
-  const tok=++PV.token;$('previewMsg').textContent='';
+  const tok=++PV.token;$('previewMsg').textContent='';try{updateFP();}catch(e){}
   if(src==='anim'){const md=getModel(selPlane,selLivery);pvShow(md,DEF[selPlane].name+' · '+DEF[selPlane].liveries[selLivery].n);return;}
   if(!fgSel.info){$('previewMsg').textContent='Loading aircraft…';return;}
   const liv=fgSel.info.liveries[fgSel.li]||fgSel.info.liveries[0],key='fg:'+fgSel.path+':'+liv.id;
@@ -1489,7 +1657,7 @@ async function pvUpdate(){
   if(tok!==PV.token)return;$('previewMsg').textContent='';pvShow(DEF[key].build(),fgSel.entry.n+' · '+liv.n);
 }
 let src='fg';const fgSel={i:Math.max(0,FG_CAT.findIndex(c=>c.dir==='A320')),entry:null,acs:[],vi:0,li:0,info:null,token:0};
-function setSrc(s){src=s;setTimeout(pvUpdate,0);$('srcChips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.src===s)));
+function setSrc(s){src=s;setTimeout(pvUpdate,0);$('fgCards').hidden=s!=='fg';$('srcChips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.src===s)));
   $('fgPanel').hidden=s!=='fg';$('planes').hidden=s==='fg';$('livWrap').hidden=s==='fg';}
 $('srcChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
 const FG_ORDER=[AL,RJ,TP,SP,ML],fgCat=c=>c.c||AL;
@@ -1557,9 +1725,87 @@ async function loadGates(){
   }catch(e){if(tok===gateTok){sel.innerHTML='<option value="">Unavailable</option>';note.textContent='Could not reach OpenStreetMap right now, so you start on the runway.';}}
 }
 $('apt').addEventListener('input',()=>{clearTimeout(gateTimer);gateTimer=setTimeout(loadGates,700);});
-dbPromise.then(()=>{const s=$('dbStatus');if(DB.failed){s.textContent='Could not download the airport database. Check the internet connection; coordinates like 60.2, 11.1 still work.';s.className='note err';}
-  else{s.textContent=DB.runways.length.toLocaleString('en-US')+' runways loaded. Type any airport code.';}fillRunways();});
-function openMenu(){menuOpen=true;$('menu').hidden=false;$('resume').hidden=!started||sim.crashed;$('crash').hidden=true;for(const k in keys)keys[k]=false;}
+dbPromise.then(()=>{const s=$('dbStatus');if(DB.failed){s.textContent='Airport database unavailable. Coordinates like 60.2, 11.1 still work.';s.className='err';}
+  else{s.textContent=DB.airports.length.toLocaleString('en-US')+' airports';}fillRunways();syncDepFromInput();drawAirports();updateFP();});
+
+/* ---------- world map + flight plan ---------- */
+const FP={dep:null,arr:null,map:null,rend:null,layer:null,lbls:null,route:null};
+const nm=m=>m/1852;
+function gcDist(a,b){const p1=a.lat*DEG,p2=b.lat*DEG,dl=(b.lon-a.lon)*DEG,h=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*6371000*Math.asin(Math.min(1,Math.sqrt(h)));}
+function gcBearing(a,b){const p1=a.lat*DEG,p2=b.lat*DEG,dl=(b.lon-a.lon)*DEG;return Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl));}
+function gcPoints(a,b,n){const v=p=>[Math.cos(p.lat*DEG)*Math.cos(p.lon*DEG),Math.cos(p.lat*DEG)*Math.sin(p.lon*DEG),Math.sin(p.lat*DEG)],A=v(a),B=v(b),d=Math.acos(clamp(A[0]*B[0]+A[1]*B[1]+A[2]*B[2],-1,1)),out=[];
+  let prevLon=null;for(let i=0;i<=n;i++){const t=i/n,s=Math.sin(d)||1,fa=d?Math.sin((1-t)*d)/s:1-t,fb=d?Math.sin(t*d)/s:t,x=fa*A[0]+fb*B[0],y=fa*A[1]+fb*B[1],z=fa*A[2]+fb*B[2];
+    let lon=Math.atan2(y,x)/DEG;if(prevLon!==null){while(lon-prevLon>180)lon-=360;while(prevLon-lon>180)lon+=360;}prevLon=lon;out.push([Math.atan2(z,Math.hypot(x,y))/DEG,lon]);}return out;}
+function cruiseKt(){if(src==='anim')return {a320:450,b777:490,trainer:110,fighter:500}[selPlane]||300;const e=FG_CAT[fgSel.i];return e?({[AL]:450,[RJ]:430,[TP]:270,[SP]:120,[ML]:480}[e.c]||300):300;}
+function apLine(a){return [a.city,a.cc].filter(Boolean).join(', ');}
+function initMap(){
+  if(FP.map)return;if(!window.L){$('mapMsg').hidden=false;return;}
+  const m=L.map('wmap',{zoomControl:false,worldCopyJump:true,minZoom:2,maxZoom:15}).setView([60.2,11.1],5);
+  const base=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:'Esri'}).addTo(m);
+  const labels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(m);
+  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri, Maxar, Earthstar Geographics'});
+  L.control.zoom({position:'bottomright'}).addTo(m);L.control.layers({'Map':base,'Satellite':sat},{'Place names':labels},{position:'bottomright'}).addTo(m);
+  FP.map=m;FP.rend=L.canvas({padding:.3});FP.route=L.layerGroup().addTo(m);FP.layer=L.layerGroup().addTo(m);FP.lbls=L.layerGroup().addTo(m);
+  m.on('moveend',drawAirports);
+  $('wmap').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=DB.apBy.get(b.dataset.id);if(!a)return;(b.dataset.act==='dep'?setDep:setArr)(a);m.closePopup();});
+  drawAirports();if(FP.dep)m.setView([FP.dep.lat,FP.dep.lon],6);
+}
+function drawAirports(){
+  const m=FP.map;if(!m||!DB.ready)return;FP.layer.clearLayers();FP.lbls.clearLayers();
+  const z=m.getZoom(),b=m.getBounds().pad(.15),minT=z<4?3:z<6?2:z<8?1:0;let n=0,lab=0;
+  const draw=(a,force)=>{const isD=FP.dep&&FP.dep.ident===a.ident,isA=FP.arr&&FP.arr.ident===a.ident,hot=isD||isA;
+    const mk=L.circleMarker([a.lat,a.lon],{renderer:FP.rend,radius:hot?7:a.t===3?5:a.t===2?4:2.8,weight:hot?2.5:1.2,
+      color:isD?'#7be38f':isA?'#ffb547':a.t===3?'#ffffff':a.t===2?'#cfd8e3':'#7d8695',fillColor:isD?'#7be38f':isA?'#ffb547':a.t>=2?'#4cc2ff':'#4b5260',fillOpacity:.95});
+    mk.on('click',()=>openAp(a));mk.addTo(FP.layer);
+    if((force||(a.t===3&&z>=5)||(a.t===2&&z>=7)||z>=10)&&lab<140){lab++;L.tooltip({permanent:true,direction:'right',className:'ap-lbl',offset:[7,0],interactive:false}).setLatLng([a.lat,a.lon]).setContent(esc(a.ident)).addTo(FP.lbls);}};
+  for(const a of DB.airports){if(a.t<minT||(z<8&&a.t===1&&a.maxLen<900))continue;if(!b.contains([a.lat,a.lon]))continue;if(++n>2500)break;draw(a,false);}
+  for(const a of[FP.dep,FP.arr])if(a)draw(a,true);
+}
+function openAp(a){
+  if(!FP.map)return;const rws=DB.byAirport.get(a.ident)||[];
+  const html=`<div class="pop-h">${esc(a.ident)}${a.iata?' · '+esc(a.iata):''}</div><div class="pop-n">${esc(a.name)}</div><div class="pop-s">${esc(apLine(a))}${a.elev?' · '+a.elev.toLocaleString('en-US')+' ft':''}</div>
+    <div class="pop-r">${rws.slice(0,6).map(r=>`<span>${esc(r.le.id)}/${esc(r.he.id)} · ${Math.round(r.len/.3048).toLocaleString('en-US')} ft</span>`).join('')}</div>
+    <div class="pop-b"><button data-act="dep" data-id="${esc(a.ident)}">Set departure</button><button data-act="arr" data-id="${esc(a.ident)}">Set arrival</button></div>`;
+  L.popup({className:'dark-pop',maxWidth:300,autoPanPaddingTopLeft:[380,20]}).setLatLng([a.lat,a.lon]).setContent(html).openOn(FP.map);
+}
+function setDep(a){$('apt').value=a.ident;fillRunways();FP.dep=a;gateSt.ident=null;loadGates();updateFP();drawAirports();}
+function syncDepFromInput(){const v=$('apt').value.trim().toUpperCase();FP.dep=DB.apBy.get(v)||null;updateFP();}
+function setArr(a){FP.arr=a;const rws=DB.byAirport.get(a.ident)||[],opts=[];
+  rws.forEach((r,i)=>{for(const e of['le','he'])opts.push({v:i+':'+e,t:'Runway '+r[e].id+' · '+Math.round(r.len/.3048).toLocaleString('en-US')+' ft',len:r.len});});
+  opts.sort((x,y)=>y.len-x.len);$('arrRwy').innerHTML=opts.map(o=>`<option value="${o.v}">${esc(o.t)}</option>`).join('');
+  updateFP();drawAirports();if(FP.map&&FP.dep)FP.map.fitBounds(L.latLngBounds([[FP.dep.lat,FP.dep.lon],[a.lat,a.lon]]).pad(.3),{paddingTopLeft:[360,0]});}
+$('arrClear').onclick=()=>{FP.arr=null;updateFP();drawAirports();};
+function updateFP(){
+  const d=FP.dep,a=FP.arr;
+  $('depName').innerHTML=d?`<span class="code">${esc(d.ident)}</span>${esc(d.name)}`:esc($('apt').value.trim().toUpperCase()||'—');$('depSub').textContent=d?apLine(d):'';
+  $('arrName').innerHTML=a?`<span class="code">${esc(a.ident)}</span>${esc(a.name)}`:'Not set';$('arrSub').textContent=a?apLine(a):'Click an airport on the map and choose "Set arrival".';
+  $('arrRwy').hidden=!a;$('arrClear').hidden=!a;$('fpStatsSec').hidden=!(a&&d);
+  if(FP.route)FP.route.clearLayers();
+  if(a&&d){const dist=nm(gcDist(d,a)),h=dist/cruiseKt();$('stDist').textContent=Math.round(dist).toLocaleString('en-US')+' nm';
+    $('stTime').textContent=Math.floor(h)+'h '+String(Math.round((h%1)*60)).padStart(2,'0')+'m';$('stCrs').textContent=String(Math.round((gcBearing(d,a)/DEG+360)%360)).padStart(3,'0')+'°';
+    if(FP.map)L.polyline(gcPoints(d,a,64),{color:'#ffffff',weight:2,opacity:.85,dashArray:'6 6',interactive:false}).addTo(FP.route);}
+  $('sumRoute').textContent=(d?d.ident:$('apt').value.trim().toUpperCase()||'—')+(a?' → '+a.ident:'');
+  const sp=SPAWNS.find(s=>s.id===selSpawn);let st=sp?sp.n:'';if(selSpawn==='gate'&&$('gateSel').selectedOptions[0]&&$('gateSel').value!=='')st=$('gateSel').selectedOptions[0].text;
+  else if(selSpawn!=='gate'&&$('rwy').selectedOptions[0]&&!$('rwy').disabled)st+=' · '+$('rwy').selectedOptions[0].text.split(' · ')[0];$('sumStart').textContent=st;
+  if(src==='anim')$('sumAc').textContent=DEF[selPlane].name+' · '+DEF[selPlane].liveries[selLivery].n;
+  else{const e=FG_CAT[fgSel.i],l=fgSel.info&&fgSel.info.liveries[fgSel.li];$('sumAc').textContent=(e?e.n:'—')+(l?' · '+l.n:'');}
+}
+$('apt').addEventListener('input',syncDepFromInput);$('rwy').addEventListener('change',updateFP);$('gateSel').addEventListener('change',updateFP);
+let searchT=0;
+$('mapSearch').addEventListener('input',()=>{clearTimeout(searchT);searchT=setTimeout(()=>{
+  const q=$('mapSearch').value.trim().toLowerCase(),box=$('searchRes');if(q.length<2||!DB.ready){box.innerHTML='';return;}
+  const hits=[];for(const a of DB.airports){const id=a.ident.toLowerCase();let s=-1;
+    if(id===q||(a.iata&&a.iata.toLowerCase()===q))s=100;else if(id.startsWith(q))s=60;else if(a.name.toLowerCase().includes(q)||(a.city&&a.city.toLowerCase().includes(q)))s=20;
+    if(s>=0)hits.push([s+a.t*5,a]);}
+  hits.sort((x,y)=>y[0]-x[0]);
+  box.innerHTML=hits.slice(0,7).map(([,a])=>`<button data-id="${esc(a.ident)}"><span class="code">${esc(a.ident)}</span><span>${esc(a.name)}</span><small>${esc(a.cc)}</small></button>`).join('')||'<span class="note">No airport found.</span>';
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const a=DB.apBy.get(b.dataset.id);if(!a)return;box.innerHTML='';$('mapSearch').value='';
+    if(FP.map){FP.map.setView([a.lat,a.lon],Math.max(FP.map.getZoom(),9));openAp(a);}else setDep(a);});},150);});
+function showTab(t){document.querySelectorAll('.tab-btn').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));
+  for(const id of['map','aircraft','settings'])$('tab-'+id).hidden=id!==t;
+  if(t==='map'){initMap();setTimeout(()=>FP.map&&FP.map.invalidateSize(),30);}if(t==='aircraft')setTimeout(pvUpdate,0);}
+document.querySelectorAll('.tab-btn').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function openMenu(){menuOpen=true;$('menu').hidden=false;$('resume').hidden=!started||sim.crashed;$('crash').hidden=true;for(const k in keys)keys[k]=false;setTimeout(()=>FP.map&&FP.map.invalidateSize(),30);}
 function closeMenu(){menuOpen=false;$('menu').hidden=true;canvas.focus();if(sim.crashed)$('crash').hidden=false;}
 function toggleHelp(){helpOpen=!helpOpen;$('help').hidden=!helpOpen;for(const k in keys)keys[k]=false;if(!helpOpen)canvas.focus();}
 $('helpClose').onclick=toggleHelp;$('resume').onclick=()=>{initAudio();closeMenu();};
@@ -1606,6 +1852,7 @@ async function startFlight(){
     pKey=key;pLiv=0;
   }
   started=true;lastSpawn=sp;resetSim(pKey,pLiv,sp);cam.mode=0;cam.yaw=0;cam.pitch=0;
+  sim.dest=FP.arr&&(!FP.dep||FP.arr.ident!==FP.dep.ident)?{ident:FP.arr.ident,name:FP.arr.name,lat:FP.arr.lat,lon:FP.arr.lon}:null;
   $('menu').hidden=true;menuOpen=false;
   const tStart=performance.now();
   while(performance.now()-tStart<12000){updateCamera(.016);updateTiles();const pend=net.q.length+net.active;
@@ -1624,7 +1871,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 addEventListener('resize',resize);
 
 /* =============== boot & main loop =============== */
-renderMenu();applyQuality();
+renderMenu();applyQuality();showTab('map');
 // background scene behind the menu: Oslo area
 setOrigin(60.1939,11.1004);resetSim('a320',0,{mode:'coord',lat:60.1939,lon:11.1004});sim.pos.y=1200;sim.vel.set(0,0,0);
 let last=performance.now();
@@ -1639,8 +1886,7 @@ function frame(now){
   } else if(!started){cam.yaw+=dt*.05;}
   updateModel(dt);updateCamera(dt);updateFx(dt);pvRender(dt);
   sky.position.copy(camera.position);updateClouds();
-  if(!loading)updateTiles();
-  renderer.render(scene,camera);
+  if(!menuOpen){if(!loading)updateTiles();renderer.render(scene,camera);}
   updateHUD(dt);updateAudio();
 }
 requestAnimationFrame(frame);
