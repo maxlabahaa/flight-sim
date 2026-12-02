@@ -1564,7 +1564,7 @@ function resetSim(key,li,sp){
     throttle:0,n1:def.idle,flapStage:0,flapDeg:0,slatPos:0,gearCmd:true,gearT:1,doorT:0,spoilerCmd:0,spoilerPos:0,groundSpl:false,parking:false,brakeAmt:0,
     revCmd:false,revPos:0,trim:0,autotrim:true,canopyCmd:false,canopyPos:0,crashed:false,onGround:true,mainsOnGround:true,steer:0,
     ctl:{ail:0,elev:0,rud:0},alpha:0,beta:0,nz:1,stalled:false,airTime:0,wasAirborne:false,touchdownShown:true,agl:0,prevTheta:0,stallRoll:0,mach:0,rho:1.225,padBrake:false,
-    ap:{on:false,at:false,hdg:0,alt:0,spd:0},rate:1,pushback:false,holdPitch:null});
+    ap:{on:false,at:false,hdg:0,alt:0,spd:0},rate:1,pushback:false,holdPitch:null,holdRoll:null});
   md.contacts.forEach(c=>{c.d=0;c.vl=0;});md.gears.forEach(g=>g.spin=0);
   let hdg=0,pitch=0,gamma=0,speed=0,air=true;
   if(sp.mode==='coord'){sim.pos.set(0,Math.max(0,groundHeight(0,0))+900,0);speed=def.vCruise;}
@@ -1756,19 +1756,23 @@ function readInputs(dt){
   // easy controls: wings level themselves when you let go, turns stay coordinated, bank is limited
   const airborne=!sim.onGround&&sim.airTime>1,roll=Math.atan2(-tmp.right.y,tmp.up.y);
   // pitch hold: when you let go of pitch, the aircraft keeps the attitude it had (fly-by-wire style)
-  const pitchNow=Math.asin(clamp(tmp.fwd.y,-1,1));
+  // flight-path hold: let go and the aircraft keeps its climb/descent (or exactly level if it was nearly level),
+  // and in turns it raises the nose by itself so you don't lose height
+  const Vh=Math.max(sim.vel.length(),20),gamma=Math.asin(clamp(sim.vel.y/Vh,-1,1));
   if(airborne&&!ap.on&&sim.autotrim&&Math.abs(tp)<.05&&!keys.Comma&&!keys.Period&&!sim.crashed){
-    if(sim.holdPitch==null)sim.holdPitch=clamp(pitchNow,-20*DEG,25*DEG);
-    if(sim.alpha>sim.def.alphaStall-3*DEG)sim.holdPitch-=dt*.12; // don't hold the nose up into a stall
-    const err=sim.holdPitch-pitchNow;
-    tp=clamp(err*4.5-sim.omega.x*2,-.65,.65);
+    if(sim.holdPitch==null)sim.holdPitch=Math.abs(gamma)<2*DEG?0:clamp(gamma,-12*DEG,15*DEG);
+    const qTurn=Math.abs(Math.cos(roll))>.25?G*Math.sin(roll)*Math.tan(roll)/Vh:0,aLim=sim.def.alphaStall-3*DEG;
+    tp=clamp((sim.holdPitch-gamma)*7-(sim.omega.x-qTurn)*2.2,-.7,.7);
+    if(sim.alpha>aLim){sim.holdPitch=Math.min(sim.holdPitch,Math.max(gamma,0));tp=Math.min(tp,(aLim-sim.alpha)*6);} // never hold the nose up into a stall
     sim.trim=clamp(sim.trim+tp*.9*dt,-.6,.6);
   }else sim.holdPitch=null;
   if(SET.assist&&airborne&&!ap.on){
-    if(Math.abs(tr)<.05)tr=clamp(-roll*1.1+sim.omega.z*.6,-.45,.45);
-    else if(Math.abs(roll)>55*DEG&&Math.sign(tr)===Math.sign(roll))tr*=clamp((70*DEG-Math.abs(roll))/(15*DEG),0,1);
+    if(Math.abs(tr)<.05){ // bank hold: keep the turn you set up (max 33°), level wings if almost level
+      if(sim.holdRoll==null)sim.holdRoll=Math.abs(roll)<5*DEG?0:clamp(roll,-33*DEG,33*DEG);
+      tr=clamp((sim.holdRoll-roll)*2.2+sim.omega.z*.7,-.5,.5);
+    }else{sim.holdRoll=null;if(Math.abs(roll)>55*DEG&&Math.sign(tr)===Math.sign(roll))tr*=clamp((70*DEG-Math.abs(roll))/(15*DEG),0,1);}
     if(Math.abs(ty)<.05)ty=clamp(sim.beta*4,-.6,.6);
-  }
+  }else sim.holdRoll=null;
   if(ap.on){ap.hdg+=tr*25*DEG*dt;ap.alt+=(kUp-kDn)*500/3.28084*dt;ap.alt=Math.max(150,ap.alt);}
   else if(analog){c.elev=sm(c.elev,tp,SET.assist?7:12);c.ail=sm(c.ail,tr,SET.assist?7:12);}else{c.elev=mv(c.elev,tp);c.ail=mv(c.ail,tr);}
   c.rud=SET.assist&&airborne&&!(keys.KeyA||keys.KeyD)?sm(c.rud,ty,5):mv(c.rud,ty);
