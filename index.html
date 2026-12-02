@@ -155,6 +155,7 @@ kbd{font-family:var(--f-display);background:rgba(255,255,255,.08);border:1px sol
     <p class="note" id="dbStatus">Loading the world airport database…</p>
     <h2>Start position</h2>
     <div class="chips" id="spawns"></div>
+    <div id="gateWrap" class="fields" hidden style="margin-top:10px"><label class="q" for="gateSel">Gate <select id="gateSel"></select></label><span class="note" id="gateNote" style="margin:0"></span></div>
     <h2>Aircraft</h2>
     <div class="chips" id="srcChips">
       <button class="chip" data-src="fg" aria-pressed="true">Real aircraft + airline liveries</button>
@@ -280,13 +281,55 @@ const dbPromise=fetch('https://davidmegginson.github.io/ourairports-data/runways
 
 const RW={list:[],grid:new Map(),cell:4000};
 function buildLocalRunways(){
-  RW.list=[];RW.grid.clear();
+  RW.list=[];RW.grid.clear();RW.osm=[];
   for(const r of DB.runways){if(Math.abs(r.le.lat-O.lat)>1.6||Math.abs(r.le.lon-O.lon)*O.k>1.6)continue;
     const a=latLonToLocal(r.le.lat,r.le.lon),b=latLonToLocal(r.he.lat,r.he.lon),dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);if(L<60)continue;
     const w={r,ax:a.x,az:a.z,bx:b.x,bz:b.z,L,dx:dx/L,dz:dz/L,hw:clamp(r.wid,12,80)/2,ea:null,eb:null};RW.list.push(w);
     const m=260,x0=Math.floor((Math.min(a.x,b.x)-m)/RW.cell),x1=Math.floor((Math.max(a.x,b.x)+m)/RW.cell),z0=Math.floor((Math.min(a.z,b.z)-m)/RW.cell),z1=Math.floor((Math.max(a.z,b.z)+m)/RW.cell);
     for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++){const k=gx+','+gz;let c=RW.grid.get(k);if(!c){c=[];RW.grid.set(k,c);}c.push(w);}}
 }
+/* ---- gates, stands and taxiways from OpenStreetMap (Overpass API) ---- */
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+const osmCache=new Map();
+async function osmAirport(ident,rws){
+  if(osmCache.has(ident))return osmCache.get(ident);
+  let s=90,w=180,n=-90,e=-180;for(const r of rws)for(const p of[r.le,r.he]){s=Math.min(s,p.lat);n=Math.max(n,p.lat);w=Math.min(w,p.lon);e=Math.max(e,p.lon);}
+  const pl=.02,pw=.02/Math.max(.2,Math.cos(s*DEG)),bb=[s-pl,w-pw,n+pl,e+pw].map(v=>v.toFixed(5)).join(',');
+  const q=`[out:json][timeout:25];(nwr["aeroway"~"^(parking_position|gate|taxiway|apron)$"](${bb}););out geom;`;
+  let data=null,lastErr=null;
+  for(const ep of OVERPASS){try{const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+    if(!r.ok)throw new Error('http '+r.status);data=await r.json();break;}catch(err){lastErr=err;}}
+  if(!data)throw lastErr||new Error('overpass');
+  const res={stands:[],taxi:[],aprons:[]},seen=new Set();
+  const els=data.elements.filter(el=>el.type!=='relation');
+  els.sort((a,b)=>(a.tags&&a.tags.aeroway==='parking_position'?0:1)-(b.tags&&b.tags.aeroway==='parking_position'?0:1));
+  for(const el of els){const t=el.tags||{},g=el.type==='node'?[{lat:el.lat,lon:el.lon}]:(el.geometry||[]);if(!g.length)continue;
+    if(t.aeroway==='taxiway'&&g.length>1)res.taxi.push({pts:g,w:parseFloat(t.width)||18});
+    else if(t.aeroway==='apron'&&g.length>2)res.aprons.push(g);
+    else if(t.aeroway==='parking_position'||t.aeroway==='gate'){const ref=(t.ref||t.name||'').trim(),k=ref.toUpperCase();
+      if(ref&&seen.has(k))continue;if(ref)seen.add(k);
+      res.stands.push({kind:t.aeroway,ref,pts:g,label:(t.aeroway==='gate'?'Gate ':'Stand ')+(ref||'(no number)')});}}
+  res.stands.sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
+  osmCache.set(ident,res);return res;
+}
+function rwGridAdd(w,m){const x0=Math.floor((Math.min(w.ax,w.bx)-m)/RW.cell),x1=Math.floor((Math.max(w.ax,w.bx)+m)/RW.cell),z0=Math.floor((Math.min(w.az,w.bz)-m)/RW.cell),z1=Math.floor((Math.max(w.az,w.bz)+m)/RW.cell);
+  for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++){const k=gx+','+gz;let c=RW.grid.get(k);if(!c){c=[];RW.grid.set(k,c);}c.push(w);}}
+function osmFlatten(d,elev){
+  RW.osm=[];
+  const seg=(a,b,hw)=>{const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);if(L<3)return;const w={osm:true,ax:a.x,az:a.z,bx:b.x,bz:b.z,L,dx:dx/L,dz:dz/L,hw,ea:elev,eb:elev};RW.osm.push(w);rwGridAdd(w,260);};
+  for(const t of d.taxi){const P=t.pts.map(p=>latLonToLocal(p.lat,p.lon));for(let i=1;i<P.length;i++)seg(P[i-1],P[i],Math.max(8,t.w/2));}
+  for(const s of d.stands){const P=s.pts.map(p=>latLonToLocal(p.lat,p.lon));if(P.length>1)seg(P[0],P[P.length-1],30);else seg({x:P[0].x-20,z:P[0].z},{x:P[0].x+20,z:P[0].z},35);}
+  for(const a of d.aprons){const P=a.map(p=>latLonToLocal(p.lat,p.lon));for(let i=1;i<P.length;i++)seg(P[i-1],P[i],25);}
+}
+function rwDistDir(x,z){let best=null,bd=1e18;for(const w of RW.list){const rx=x-w.ax,rz=z-w.az,u=clamp(rx*w.dx+rz*w.dz,0,w.L),px=w.ax+w.dx*u,pz=w.az+w.dz*u,dd=(x-px)**2+(z-pz)**2;if(dd<bd){bd=dd;best=[x-px,z-pz];}}
+  if(!best)return {d:1e9,dir:[0,-1]};const l=Math.hypot(best[0],best[1])||1;return {d:l,dir:[best[0]/l,best[1]/l]};}
+function standPose(st,len){
+  const P=st.pts.map(p=>latLonToLocal(p.lat,p.lon));let nose,dir,back;
+  if(P.length>=2){const A=P[0],B=P[P.length-1];nose=rwDistDir(A.x,A.z).d>rwDistDir(B.x,B.z).d?A:B;const tl=nose===A?B:A,l=Math.hypot(nose.x-tl.x,nose.z-tl.z)||1;dir=[(nose.x-tl.x)/l,(nose.z-tl.z)/l];back=len*.38;}
+  else{nose=P.length===1?P[0]:{x:0,z:0};dir=rwDistDir(nose.x,nose.z).dir;back=st.kind==='gate'?len*.5+12:st.kind==='apron'?0:len*.3;}
+  return {x:nose.x-dir[0]*back,z:nose.z-dir[1]*back,hdg:(Math.atan2(dir[0],-dir[1])/DEG+360)%360};
+}
+function polyCentroid(g){let x=0,y=0;for(const p of g){x+=p.lat;y+=p.lon;}return {lat:x/g.length,lon:y/g.length};}
 function rwElev(w){
   if(w.ea!==null)return true;
   const hs=[];for(const t of[0,.08,.92,1]){const x=w.ax+w.dx*w.L*t,z=w.az+w.dz*w.L*t,h=rawHeightMerc(O.mx+x/O.k,O.my-z/O.k);if(h===null)return false;hs.push(Math.max(0,h));}
@@ -1040,6 +1083,7 @@ function physicsStep(h){
     c.d=pen;c.vl=vl;if(c.kind==='gear'){onG=true;if(c.brake)mainsG=true;}
   }
   sim.onGround=onG;sim.mainsOnGround=mainsG;
+  if(sim.pushback&&onG){const vf=sim.vel.x*T.wf.x+sim.vel.z*T.wf.z,a=clamp((-1.6-vf)*.8,-1.5,1.5)*m;T.F.x+=T.wf.x*a;T.F.z+=T.wf.z*a;}
   T.Tb.add(T.Tw.applyQuaternion(T.qi));
   sim.vel.addScaledVector(T.F,h/m);sim.pos.addScaledVector(sim.vel,h);
   sim.omega.x+=T.Tb.x/d.I[0]*h;sim.omega.y+=T.Tb.y/d.I[1]*h;sim.omega.z+=T.Tb.z/d.I[2]*h;
@@ -1074,6 +1118,7 @@ function updateSystems(dt){
   sim.revPos=approach(sim.revPos,sim.revCmd?1:0,dt/1.5);
   sim.canopyPos=approach(sim.canopyPos,sim.canopyCmd?1:0,dt/2.5);
   if(sim.canopyCmd&&V>40){sim.canopyCmd=false;toast('Canopy closed: too fast to keep it open');}
+  if(sim.pushback&&(sim.throttle>.25||keys.Space||!sim.onGround)){sim.pushback=false;toast('Pushback complete');}
   sim.brakeAmt=(keys.Space||sim.padBrake||sim.parking)?1:0;
   sim.steer=sim.ctl.rud*d.maxSteer*clamp(1-gs/45,.12,1);
   if(sim.onGround){sim.airTime=0;sim.touchdownShown=false;}else{sim.airTime+=dt;if(sim.airTime>2)sim.wasAirborne=true;}
@@ -1090,7 +1135,7 @@ function updateSystems(dt){
 
 /* =============== spawn / reset =============== */
 let selPlane='a320',selLivery=0,selSpawn='rwy',lastSpawn=null;
-const SPAWNS=[{id:'rwy',n:'On the runway'},{id:'app',n:'Final approach (8 km out)'},{id:'air',n:'In the air, 10,000 ft'}];
+const SPAWNS=[{id:'gate',n:'At a gate (parked)'},{id:'rwy',n:'On the runway'},{id:'app',n:'Final approach (8 km out)'},{id:'air',n:'In the air, 10,000 ft'}];
 function resetSim(key,li,sp){
   if(sim.model){scene.remove(sim.model.root);scene.remove(sim.model.shadow);}
   const def=DEF[key],md=getModel(key,li);scene.add(md.root);scene.add(md.shadow);
@@ -1098,10 +1143,11 @@ function resetSim(key,li,sp){
     throttle:0,n1:def.idle,flapStage:0,flapDeg:0,slatPos:0,gearCmd:true,gearT:1,doorT:0,spoilerCmd:0,spoilerPos:0,groundSpl:false,parking:false,brakeAmt:0,
     revCmd:false,revPos:0,trim:0,autotrim:true,canopyCmd:false,canopyPos:0,crashed:false,onGround:true,mainsOnGround:true,steer:0,
     ctl:{ail:0,elev:0,rud:0},alpha:0,beta:0,nz:1,stalled:false,airTime:0,wasAirborne:false,touchdownShown:true,agl:0,prevTheta:0,stallRoll:0,mach:0,rho:1.225,padBrake:false,
-    ap:{on:false,at:false,hdg:0,alt:0,spd:0},rate:1});
+    ap:{on:false,at:false,hdg:0,alt:0,spd:0},rate:1,pushback:false});
   md.contacts.forEach(c=>{c.d=0;c.vl=0;});md.gears.forEach(g=>g.spin=0);
   let hdg=0,pitch=0,gamma=0,speed=0,air=true;
   if(sp.mode==='coord'){sim.pos.set(0,Math.max(0,groundHeight(0,0))+900,0);speed=def.vCruise;}
+  else if(sp.mode==='gate'){air=false;const ps=standPose(sp.stand,md.len);hdg=ps.hdg;sim.pos.set(ps.x,0,ps.z);sim.pos.y=groundHeight(ps.x,ps.z)+md.gearH+.05;sim.parking=true;}
   else{
     const w=sp.w,rev=sp.end==='he',ax=rev?w.bx:w.ax,az=rev?w.bz:w.az,dx=rev?-w.dx:w.dx,dz=rev?-w.dz:w.dz;
     hdg=(Math.atan2(dx,-dz)/DEG+360)%360;const thrH=groundHeight(ax,az);
@@ -1244,7 +1290,11 @@ function onKey(code){
     case 'KeyF':if(sim.flapStage<d.flaps.length-1){sim.flapStage++;toast('Flaps '+d.flaps[sim.flapStage].n);}break;
     case 'KeyV':if(sim.flapStage>0){sim.flapStage--;toast('Flaps '+d.flaps[sim.flapStage].n);}break;
     case 'KeyB':if(!d.spoilerName){toast('No spoilers on this aircraft');break;}sim.spoilerCmd=sim.spoilerCmd?0:1;toast(d.spoilerName+(sim.spoilerCmd?' out':' in'));break;
-    case 'KeyP':sim.parking=!sim.parking;toast(sim.parking?'Parking brake set':'Parking brake released');break;
+    case 'KeyP':sim.parking=!sim.parking;if(sim.parking)sim.pushback=false;toast(sim.parking?'Parking brake set':'Parking brake released');break;
+    case 'KeyU':if(sim.pushback){sim.pushback=false;toast('Pushback stopped');break;}
+      if(!sim.onGround){toast('Pushback only works on the ground');break;}if(sim.parking){toast('Release the parking brake first (P)');break;}
+      if(Math.hypot(sim.vel.x,sim.vel.z)>3){toast('Stop first, then push back');break;}
+      sim.pushback=true;sim.throttle=0;toast('Pushback: the tug pushes you backwards. A/D to turn the tail, U to stop');break;
     case 'KeyQ':if(!d.hasReverse){toast('No thrust reversers on this aircraft');break;}
       if(!sim.revCmd&&!sim.mainsOnGround){toast('Reversers only work on the ground');break;}
       sim.revCmd=!sim.revCmd;sim.throttle=0;toast(sim.revCmd?'Reverse thrust: hold W for power':'Reversers stowed');break;
@@ -1332,6 +1382,8 @@ function drawNav(hdgRad){
   c.strokeStyle='rgba(150,185,225,.22)';c.lineWidth=1.5;for(const f of[.5,1]){c.beginPath();c.arc(C,C,(C-10)*f,0,7);c.stroke();}
   c.fillStyle='rgba(200,215,235,.7)';c.font='600 15px Arial';c.textAlign='left';c.fillText((range/1852*.5).toFixed(0)+' nm',C+4,C-(C-10)*.5-4);
   c.font='700 16px Arial';c.textAlign='center';c.fillText('N',C,18);
+  if(range<25000&&RW.osm&&RW.osm.length){c.strokeStyle='rgba(255,214,90,.45)';c.lineWidth=1.5;c.beginPath();
+    for(const w of RW.osm){c.moveTo(C+(w.ax-p.x)*sc,C+(w.az-p.z)*sc);c.lineTo(C+(w.bx-p.x)*sc,C+(w.bz-p.z)*sc);}c.stroke();}
   const seen=new Set();c.lineWidth=4;
   for(const w of RW.list){const x1=C+(w.ax-p.x)*sc,y1=C+(w.az-p.z)*sc,x2=C+(w.bx-p.x)*sc,y2=C+(w.bz-p.z)*sc;
     if(Math.max(x1,x2)<0||Math.min(x1,x2)>S||Math.max(y1,y2)<0||Math.min(y1,y2)>S)continue;
@@ -1357,13 +1409,13 @@ function updateHUD(dt){
   setV('ias',String(Math.round(ias)),ias>d.vmo?'bad':'');setV('alt',String(Math.round(alt/10)*10));
   setV('vs',(vs>0?'+':'')+Math.round(vs/10)*10+' fpm',vs<-2000?'amb':'');setV('hdg',String(Math.round(hdg)%360).padStart(3,'0')+'°');
   const aglFt=Math.max(0,sim.agl*3.28084);$('aglRow').style.display=aglFt<2500?'':'none';setV('agl',Math.round(aglFt)+' ft');
-  setV('gval',sim.nz.toFixed(1),Math.abs(sim.nz)>(d.gLimit||4)*.9?'amb':'');setV('aoa',(sim.alpha/DEG).toFixed(1)+'°',sim.alpha>d.alphaStall-3*DEG?'amb':'');
+  setV('gval',sim.nz.toFixed(1),Math.abs(sim.nz)>(d.gLimit||4)*.9?'amb':'');setV('aoa',(V<8?0:sim.alpha/DEG).toFixed(1)+'°',sim.alpha>d.alphaStall-3*DEG?'amb':'');
   setV('gs',Math.round(Math.hypot(sim.vel.x,sim.vel.z)*1.94384)+' kt');setV('mach',sim.mach.toFixed(2),sim.mach>d.mcrit+.04?'amb':'');
   const ab=d.ab&&sim.n1>.86;setV('thr',sim.revPos>.5?'REV '+Math.round(sim.throttle*100)+'%':Math.round(sim.throttle*100)+'%'+(ab?' AB':''),sim.revPos>.5||ab?'amb':'');
   const fl=d.flaps[sim.flapStage];setV('flaps',Math.abs(sim.flapDeg-fl.deg)>.5||Math.abs(sim.slatPos-(fl.slat?1:0))>.02?fl.n+' ▸':fl.n,sim.flapStage?'ok':'');
   if(!d.retract)setV('gear','FIXED','dim');else if(sim.gearT>=1&&sim.gearCmd)setV('gear','DOWN','ok');else if(sim.gearT<=0&&!sim.gearCmd)setV('gear','UP','');else setV('gear','TRANSIT','amb');
   if(!d.spoilerName)setV('spl','—','dim');else setV('spl',sim.spoilerPos>.05?(sim.groundSpl?'GROUND':'OUT'):'IN',sim.spoilerPos>.05?'amb':'');
-  setV('brk',sim.parking?'PARK':(sim.brakeAmt>0?'ON':'OFF'),sim.parking||sim.brakeAmt?'amb':'');
+  setV('brk',sim.pushback?'PUSHBACK':sim.parking?'PARK':(sim.brakeAmt>0?'ON':'OFF'),sim.pushback||sim.parking||sim.brakeAmt?'amb':'');
   setV('trim',(sim.trim>=0?'+':'')+(sim.trim*100).toFixed(0)+(sim.autotrim?' auto':''));setV('camname',CAMS[cam.mode]);
   const ap=sim.ap;setV('ap',ap.on?(String(Math.round(((ap.hdg/DEG)%360+360)%360)).padStart(3,'0')+'° '+(Math.round(ap.alt*3.28084/100)*100).toLocaleString('en-US')):'OFF',ap.on?'ok':'');
   setV('at',ap.at?Math.round(ap.spd*1.94384)+' kt':'OFF',ap.at?'ok':'');setV('rate',sim.rate+'×',sim.rate>1?'amb':'');
@@ -1389,7 +1441,7 @@ $('invP').onchange=e=>{SET.invertPitch=e.target.checked;saveSet();};
 $('invC').onchange=e=>{SET.invertCam=e.target.checked;saveSet();};
 syncSettingsUI();
 const KEYS=[['Nose up / down','↑ / ↓ (invert in menu)'],['Mouse steering on/off','Y'],['Look around (mouse steering)','Right-drag'],['Zoom in / out','Mouse wheel'],['Roll left / right','← / →'],['Rudder / nose-wheel steering','A / D'],['Throttle up / down','W / S'],['Landing gear','G'],['Flaps down / up','F / V'],
-  ['Spoilers / speed brake','B'],['Wheel brakes (hold)','Space'],['Parking brake','P'],['Thrust reversers','Q'],['Time warp faster / slower','+ / −'],['Autopilot (heading + altitude)','Z'],
+  ['Spoilers / speed brake','B'],['Wheel brakes (hold)','Space'],['Parking brake','P'],['Pushback (at the gate)','U'],['Thrust reversers','Q'],['Time warp faster / slower','+ / −'],['Autopilot (heading + altitude)','Z'],
   ['Autopilot targets','Arrows while AP is on'],['Auto-throttle (speed hold)','K'],['Trim nose down / up',', / .'],['Auto-trim on/off','T'],['Canopy (fighter)','O'],['Change camera','C'],
   ['Look around / zoom','Drag mouse / wheel'],['Restart','R'],['Sound on/off','M'],['Menu / pause','Esc'],['Help','H'],['Gamepad','Sticks · RT/LT throttle · A gear · X/Y flaps']];
 ['keys1','keys2'].forEach(id=>{$(id).innerHTML=KEYS.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('');});
@@ -1403,7 +1455,8 @@ function renderMenu(){
   $('planes').innerHTML=Object.keys(DEF).map(k=>{const d=DEF[k];return `<button class="card" data-p="${k}" aria-pressed="${k===selPlane}"><span class="t">${d.name}</span><span class="d">${d.desc}</span><span class="s">${d.stats.map(s=>`<span>${s}</span>`).join('')}</span></button>`;}).join('');
   $('spawns').innerHTML=SPAWNS.map(s=>`<button class="chip" data-s="${s.id}" aria-pressed="${s.id===selSpawn}">${s.n}</button>`).join('');
   $('planes').querySelectorAll('.card').forEach(b=>b.onclick=()=>{selPlane=b.dataset.p;selLivery=0;renderMenu();pvUpdate();});
-  $('spawns').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{selSpawn=b.dataset.s;renderMenu();});
+  $('spawns').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{selSpawn=b.dataset.s;renderMenu();loadGates();});
+  $('gateWrap').hidden=selSpawn!=='gate';
   $('livery').innerHTML=DEF[selPlane].liveries.map((l,i)=>`<option value="${i}"${i===selLivery?' selected':''}>${l.n}</option>`).join('');
 }
 $('livery').onchange=e=>{selLivery=+e.target.value;pvUpdate();};
@@ -1490,6 +1543,20 @@ function fillRunways(){
   opts.sort((a,b)=>b.len-a.len);sel.innerHTML=opts.map(o=>`<option value="${o.v}">${o.t}</option>`).join('');
 }
 $('apt').addEventListener('input',fillRunways);
+let gateTok=0,gateTimer=0;const gateSt={ident:null,data:null};
+async function loadGates(){
+  if(selSpawn!=='gate')return;const v=$('apt').value.trim().toUpperCase(),sel=$('gateSel'),note=$('gateNote');
+  if(!DB.ready){sel.innerHTML='';note.textContent='Waiting for the airport database…';return;}
+  const rws=DB.byAirport.get(v);if(!rws){sel.innerHTML='';note.textContent='Type an airport code first.';return;}
+  if(gateSt.ident===v&&gateSt.data)return;
+  const tok=++gateTok;sel.innerHTML='<option value="">Loading…</option>';note.textContent='Loading gates from OpenStreetMap…';
+  try{const d=await osmAirport(v,rws);if(tok!==gateTok)return;gateSt.ident=v;gateSt.data=d;
+    if(!d.stands.length){sel.innerHTML=d.aprons.length?'<option value="apron">Apron (no numbered gates in the map)</option>':'<option value="">None</option>';
+      note.textContent=d.aprons.length?'No numbered gates here, so you start on the apron.':'No gates in the map for this airport, so you start on the runway.';return;}
+    sel.innerHTML=d.stands.map((s,i)=>`<option value="${i}">${esc(s.label)}</option>`).join('');note.textContent=d.stands.length+' gates and stands from OpenStreetMap';
+  }catch(e){if(tok===gateTok){sel.innerHTML='<option value="">Unavailable</option>';note.textContent='Could not reach OpenStreetMap right now, so you start on the runway.';}}
+}
+$('apt').addEventListener('input',()=>{clearTimeout(gateTimer);gateTimer=setTimeout(loadGates,700);});
 dbPromise.then(()=>{const s=$('dbStatus');if(DB.failed){s.textContent='Could not download the airport database. Check the internet connection; coordinates like 60.2, 11.1 still work.';s.className='note err';}
   else{s.textContent=DB.runways.length.toLocaleString('en-US')+' runways loaded. Type any airport code.';}fillRunways();});
 function openMenu(){menuOpen=true;$('menu').hidden=false;$('resume').hidden=!started||sim.crashed;$('crash').hidden=true;for(const k in keys)keys[k]=false;}
@@ -1509,6 +1576,13 @@ async function startFlight(){
     if(!DB.ready){err.textContent=DB.failed?'Airport database unavailable. Use coordinates instead.':'Airport database is still loading, try again in a moment.';return;}
     const rws=DB.byAirport.get(v);if(!rws){err.textContent='Airport "'+v+'" not found. Use the ICAO code, e.g. ENGM.';return;}
     const [ri,end]=($('rwy').value||'0:le').split(':'),r=rws[+ri]||rws[0];sp={mode:selSpawn,r,end:end||'le'};
+    if(selSpawn==='gate'){
+      if(gateSt.ident!==v){try{$('fly').disabled=true;err.textContent='Loading gates…';await loadGates();}finally{$('fly').disabled=false;err.textContent='';}}
+      const d=gateSt.ident===v?gateSt.data:null,gv=$('gateSel').value;
+      if(d&&gv==='apron')sp={mode:'gate',r,end:sp.end,osm:d,stand:{kind:'apron',ref:'',pts:[polyCentroid(d.aprons[0])]}};
+      else if(d&&gv!==''&&d.stands[+gv])sp={mode:'gate',r,end:sp.end,osm:d,stand:d.stands[+gv]};
+      else{sp.mode='rwy';if(d)sp.osm=d;}
+    }
   }
   $('fly').disabled=true;loading=true;$('loading').hidden=false;$('loadMsg').textContent='Downloading terrain…';
   const t0=sp.mode==='coord'?{lat:sp.lat,lon:sp.lon}:sp.r[sp.end];
@@ -1516,9 +1590,11 @@ async function startFlight(){
   if(sp.r){sp.w=RW.list.find(w=>w.r===sp.r);}
   // terrain under the start point
   const pts=sp.w?[[sp.w.ax,sp.w.az],[sp.w.bx,sp.w.bz]]:[[0,0]];
+  if(sp.stand){const p=latLonToLocal(sp.stand.pts[0].lat,sp.stand.pts[0].lon);pts.push([p.x,p.z]);}
   try{await Promise.all(pts.map(([x,z])=>{const mx=O.mx+x/O.k,my=O.my-z/O.k,s=WORLD_M/2**TZ;return loadH(TZ,Math.floor((mx+PI_R)/s),Math.floor((PI_R-my)/s),0);}));}
   catch(e){loading=false;$('loading').hidden=true;$('fly').disabled=false;err.textContent='Could not download terrain. The network may block s3.amazonaws.com.';return;}
   if(sp.w){sp.w.ea=null;rwElev(sp.w);}
+  if(sp.osm&&sp.w&&sp.w.ea!==null)osmFlatten(sp.osm,(sp.w.ea+sp.w.eb)/2);
   if(!sp.w&&sp.mode!=='coord'){sp={mode:'coord',lat:t0.lat,lon:t0.lon};}
   let pKey=selPlane,pLiv=selLivery;
   if(src==='fg'){
@@ -1536,7 +1612,8 @@ async function startFlight(){
     const fine=[...visibleSet].some(t=>t.z>=Math.min(14,QUALITY[quality].maxZ));$('loadMsg').textContent='Downloading satellite photos… '+pend+' tiles left';
     if(fine&&pend<8)break;await wait(150);}
   loading=false;$('loading').hidden=true;$('fly').disabled=false;canvas.focus();
-  if(sp.mode==='rwy')toast('Hold W for full power, '+(SET.mouse?'pull the mouse '+(SET.invertPitch?'down':'up'):(SET.invertPitch?'↓':'↑'))+' to take off. + / − for time warp');else toast('You have control. Z = autopilot, + / − = time warp');toastT=5;
+  if(sp.mode==='gate'){toast('Parked at '+(sp.stand.label||'the apron')+'. P releases the parking brake, U = pushback, W to taxi');toastT=7;}
+  else if(sp.mode==='rwy')toast('Hold W for full power, '+(SET.mouse?'pull the mouse '+(SET.invertPitch?'down':'up'):(SET.invertPitch?'↓':'↑'))+' to take off. + / − for time warp');else toast('You have control. Z = autopilot, + / − = time warp');toastT=5;
 }
 $('fly').onclick=startFlight;
 try{const q=localStorage.getItem('wfs-quality');if(q&&QUALITY[q])quality=q;}catch(e){}
