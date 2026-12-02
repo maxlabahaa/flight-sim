@@ -50,6 +50,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #yoke::before,#yoke::after{content:"";position:absolute;background:rgba(255,255,255,.25)}
 #yoke::before{left:69px;top:10px;width:1px;height:120px}#yoke::after{top:69px;left:10px;height:1px;width:120px}
 #yokeDot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px rgba(0,0,0,.6)}
+#previewWrap{position:relative;margin-top:12px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 30%,#5d86b3 0%,#2a4566 55%,#162436 100%)}
+#preview{display:block;width:100%;height:240px}
+#previewName{position:absolute;left:14px;top:10px;font-family:var(--f-display);font-weight:700;font-size:20px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#previewMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px;color:var(--text);text-shadow:0 1px 4px rgba(0,0,0,.8)}
 h3.grp{font-family:var(--f-display);font-size:14px;font-weight:600;color:var(--text);margin:12px 0 6px}
 .cards.small{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .cards.small .card{padding:9px 12px}.cards.small .card .t{font-size:16px}
@@ -156,6 +160,7 @@ kbd{font-family:var(--f-display);background:rgba(255,255,255,.08);border:1px sol
       <button class="chip" data-src="fg" aria-pressed="true">Real aircraft + airline liveries</button>
       <button class="chip" data-src="anim" aria-pressed="false">Animated models (moving flaps &amp; spoilers)</button>
     </div>
+    <div id="previewWrap"><canvas id="preview" aria-label="Selected aircraft preview"></canvas><div id="previewName"></div><div id="previewMsg"></div></div>
     <div id="fgPanel" style="margin-top:6px">
       <div id="fgCards"></div>
       <div id="fgVarWrap" hidden><h2>Version</h2><div class="chips" id="fgVars"></div></div>
@@ -897,15 +902,18 @@ async function fgBuild(entry,info,liv){
   const N=all.length/4,hasGear=parts.some(p=>p.gear);let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9,minZ=1e9,maxZ=-1e9;
   for(let k=0;k<N;k++){const x=all[k*4],y=all[k*4+1],z=all[k*4+2];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;}
   const len=maxZ-minZ,span=maxX-minX,midX=(minX+maxX)/2,half=span/2;
-  const bot=[];for(let k=0;k<N;k++){const y=all[k*4+1];if(y<minY+Math.max(.2,(maxY-minY)*.025)&&(!hasGear||all[k*4+3]))bot.push([all[k*4]-midX,y,all[k*4+2]]);}
+  const ys=[];for(let k=0;k<N;k+=3)if(!all[k*4+3])ys.push(all[k*4+1]);ys.sort((p,q)=>p-q);const cgY=ys.length?ys[Math.floor(ys.length/2)]:(minY+maxY)/2;
+  const botT=hasGear?minY+Math.max(.35,(cgY-minY)*.3):minY+Math.max(.2,(maxY-minY)*.025);
+  const bot=[];for(let k=0;k<N;k++){const y=all[k*4+1];if(y<botT&&(!hasGear||all[k*4+3]))bot.push([all[k*4]-midX,y,all[k*4+2]]);}
   bot.sort((p,q)=>p[2]-q[2]);let gap=0,gi=-1;for(let k=1;k<bot.length;k++){const d=bot[k][2]-bot[k-1][2];if(d>gap){gap=d;gi=k;}}
   let clA=bot,clB=[];if(gap>len*.08){clA=bot.slice(0,gi);clB=bot.slice(gi);}
   const spread=cl=>cl.reduce((m,p)=>Math.max(m,Math.abs(p[0])),0),avg=(cl,i)=>cl.reduce((s,p)=>s+p[i],0)/Math.max(1,cl.length),lo=cl=>cl.reduce((m,p)=>Math.min(m,p[1]),1e9);
   let mains,steer;if(clB.length&&clA.length){if(spread(clA)>spread(clB)){mains=clA;steer=clB;}else{mains=clB;steer=clA;}}else{mains=clA;steer=null;}
   const mainZ=avg(mains,2),ms=spread(mains),mainX=Math.max(.6,mains.filter(p=>Math.abs(p[0])>ms*.5).reduce((s,p,_,arr)=>s+Math.abs(p[0])/arr.length,0)||ms),mainY=lo(mains);
-  let steerZ,steerY;if(steer){steerZ=avg(steer,2);steerY=lo(steer);}else if(mainZ>minZ+len*.5){steerZ=minZ+len*.13;steerY=mainY;}else{steerZ=maxZ-len*.05;steerY=mainY+len*.06;}
+  let steerZ,steerY;const tailWheel=/^(Cub|Spitfire|bf109|A6M2|DH82)$/.test(entry.dir);
+  if(steer&&(tailWheel?avg(steer,2)>mainZ:avg(steer,2)<mainZ)){steerZ=avg(steer,2);steerY=lo(steer);}
+  else if(!tailWheel){steerZ=minZ+len*.12;steerY=mainY;}else{steerZ=maxZ-len*.05;steerY=mainY+len*.06;}
   const tricycle=steerZ<mainZ,cgZ=tricycle?mainZ-.07*(mainZ-steerZ):mainZ+.1*(steerZ-mainZ);
-  const ys=[];for(let k=0;k<N;k+=3)if(!all[k*4+3])ys.push(all[k*4+1]);ys.sort((p,q)=>p-q);const cgY=ys.length?ys[Math.floor(ys.length/2)]:(minY+maxY)/2;
   const C=(x,y,z)=>[x,y-cgY,z-cgZ];
   const contacts=[{kind:'gear',p:C(mainX,mainY,mainZ),brake:true},{kind:'gear',p:C(-mainX,mainY,mainZ),brake:true},{kind:'gear',p:C(0,steerY,steerZ),steer:true}];
   const lowC=Math.min(mainY,steerY),thr=hasGear?-1e9:minY+.35*(cgY-minY),bins=11,bl=new Array(bins).fill(null);let tailLow=null,nose=null,topP=null;
@@ -914,7 +922,7 @@ async function fgBuild(entry,info,liv){
     if(tricycle&&z>mainZ+len*.18){if(!tailLow||y<tailLow[1])tailLow=[x,y,z];continue;}
     const bi=clamp(Math.floor((x+half)/span*bins),0,bins-1);if(!bl[bi]||y<bl[bi][1])bl[bi]=[x,y,z];}
   for(const p of bl){if(!p||p[1]<lowC+.25)continue;const ax=Math.abs(p[0]);
-    contacts.push({kind:'crash',p:C(p[0],p[1],p[2]),msg:ax>half*.75?'The wingtip hit the ground.':ax<len*.05?'The belly hit the ground. Was the gear down?':'An engine or wing hit the ground.'});}
+    const belly=ax<len*.05;contacts.push({kind:belly?'belly':'crash',p:C(p[0],p[1],p[2]),msg:ax>half*.75?'The wingtip hit the ground.':belly?'Belly landing. The landing gear was up!':'An engine or wing hit the ground.'});}
   if(tailLow&&tailLow[1]>lowC+.2)contacts.push({kind:'skid',p:C(tailLow[0],tailLow[1],tailLow[2])});
   if(nose&&nose[1]>lowC+.25)contacts.push({kind:'crash',p:C(nose[0],nose[1],nose[2]),msg:'The nose hit the ground.'});
   if(topP)contacts.push({kind:'crash',p:C(topP[0],topP[1],topP[2]),msg:'Crashed upside down.'});
@@ -943,6 +951,7 @@ function fgDef(entry,md,livName){
     vApp:base.vApp*wl,vCruise:base.vCruise*Math.max(1,Math.min(2.5,wl)),liveries:[{n:livName}],build:()=>md,real:true});
   if(base.engine==='jet'){d.thrust=entry.T;d.ab=entry.AB;}else{d.power=entry.P;d.staticThrust=entry.ST;}
   if(entry.retract){d.retract=true;d.gearTime=5;d.flaps=DEF.a320.flaps;d.flapRate=3;d.toFlap=2;d.appFlap=3;}
+  d.hasReverse=entry.c===AL||entry.c===RJ||entry.c===TP;
   entry.retractable=d.retract;
   return d;
 }
@@ -982,7 +991,7 @@ function physicsStep(h){
   const alt=Math.max(0,sim.pos.y),rho=1.225*Math.exp(-alt/8500),qd=.5*rho*V*V,mach=V/Math.max(295,340-alt*.004);
   T.F.set(0,-m*G,0);T.Tw.set(0,0,0);
   let thrust=thrustAt(d,sim.n1,V,rho);
-  if(sim.revPos>0)thrust=lerp(thrust,-.42*d.thrust*Math.max(sim.throttle,.12),sim.revPos);
+  if(sim.revPos>0)thrust=lerp(thrust,-(d.engine==='prop'?d.staticThrust*.5:d.thrust*.42)*Math.max(sim.throttle,.12),sim.revPos);
   T.F.addScaledVector(T.fwd,thrust);
   let ail=sim.ctl.ail,elev=sim.ctl.elev,rud=sim.ctl.rud;
   if(d.fbw){
@@ -995,6 +1004,7 @@ function physicsStep(h){
   if(Math.abs(alpha)<=as)CL=d.CL0+d.CLa*alpha+fc.cl;
   else{stalled=true;const sg=Math.sign(alpha),peak=d.CL0+d.CLa*as*sg+fc.cl,t=clamp((Math.abs(alpha)-as)/(10*DEG),0,1);CL=lerp(peak*.72,1.05*Math.sin(2*alpha),t);}
   CL-=sim.spoilerPos*d.spoilerCL*(sim.mainsOnGround?2:1);
+  if(sim.mainsOnGround&&sim.ctl.elev<.3&&sim.airTime===0)CL*=.45; // wheels loaded on the ground (nose-down attitude, lift dumping)
   if(sim.agl<d.b)CL*=1+.1*(1-Math.max(0,sim.agl)/d.b);
   let CD=d.CD0+d.k*CL*CL+fc.cd+(d.retract?sim.gearT:1)*d.gearCD+sim.spoilerPos*d.spoilerCD;
   if(stalled)CD+=.9*Math.sin(alpha)**2;
@@ -1017,14 +1027,14 @@ function physicsStep(h){
     if(pen<=0){c.d=0;continue;}
     T.vp.crossVectors(T.wO,T.r).add(sim.vel);
     if(isWater){crash(c.kind==='gear'&&V<20?'You ditched in the water.':'Crashed into the water.');return;}
-    if(c.kind==='crash'){crash(c.msg);return;}
+    if(c.kind==='crash'||(c.kind==='belly'&&d.retract&&sim.gearT<.97)){crash(c.msg);return;}
     if(c.kind==='gear'&&c.d===0&&T.vp.y<-d.maxSink){crash('Hard landing at '+Math.round(-T.vp.y*196.85)+' ft/min. The gear collapsed.');return;}
     if(c.kind==='gear'&&c.d===0&&sim.airTime>2&&!sim.touchdownShown){sim.touchdownShown=true;touchdown(-T.vp.y*196.85);}
     let Fn=c.k*pen-c.c*T.vp.y;if(pen>.45)Fn+=c.k*12*(pen-.45);if(Fn<0)Fn=0;
     let wfx=T.wf.x,wfz=T.wf.z;
     if(c.steer){const cs=Math.cos(sim.steer),sn=Math.sin(sim.steer),rx=-T.wf.z,rz=T.wf.x;wfx=T.wf.x*cs+rx*sn;wfz=T.wf.z*cs+rz*sn;}
     const wsx=-wfz,wsz=wfx,vl=T.vp.x*wfx+T.vp.z*wfz,vs=T.vp.x*wsx+T.vp.z*wsz;
-    const isSkid=c.kind==='skid',mu=isSkid?.5:.015+(c.brake?sim.brakeAmt*d.brakeMu:0),lm=isSkid?.5:.85;
+    const isSkid=c.kind==='skid'||c.kind==='belly',mu=isSkid?.5:.015+(c.brake?sim.brakeAmt*d.brakeMu:0),lm=isSkid?.5:.85;
     const Fl=-clamp(vl*md.mEff*6,-mu*Fn,mu*Fn),Fs=-clamp(vs*md.mEff*20,-lm*Fn,lm*Fn);
     T.f.set(wfx*Fl+wsx*Fs,Fn,wfz*Fl+wsz*Fs);T.F.add(T.f);T.t.crossVectors(T.r,T.f);T.Tw.add(T.t);
     c.d=pen;c.vl=vl;if(c.kind==='gear'){onG=true;if(c.brake)mainsG=true;}
@@ -1392,13 +1402,41 @@ $('aptList').innerHTML=POPULAR.map(p=>`<option value="${p[0]}">${p[1]}</option>`
 function renderMenu(){
   $('planes').innerHTML=Object.keys(DEF).map(k=>{const d=DEF[k];return `<button class="card" data-p="${k}" aria-pressed="${k===selPlane}"><span class="t">${d.name}</span><span class="d">${d.desc}</span><span class="s">${d.stats.map(s=>`<span>${s}</span>`).join('')}</span></button>`;}).join('');
   $('spawns').innerHTML=SPAWNS.map(s=>`<button class="chip" data-s="${s.id}" aria-pressed="${s.id===selSpawn}">${s.n}</button>`).join('');
-  $('planes').querySelectorAll('.card').forEach(b=>b.onclick=()=>{selPlane=b.dataset.p;selLivery=0;renderMenu();});
+  $('planes').querySelectorAll('.card').forEach(b=>b.onclick=()=>{selPlane=b.dataset.p;selLivery=0;renderMenu();pvUpdate();});
   $('spawns').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{selSpawn=b.dataset.s;renderMenu();});
   $('livery').innerHTML=DEF[selPlane].liveries.map((l,i)=>`<option value="${i}"${i===selLivery?' selected':''}>${l.n}</option>`).join('');
 }
-$('livery').onchange=e=>{selLivery=+e.target.value;};
+$('livery').onchange=e=>{selLivery=+e.target.value;pvUpdate();};
+const PV={r:null,scene:null,cam:null,obj:null,disc:null,token:0};
+function pvInit(){
+  if(PV.r)return;PV.r=new THREE.WebGLRenderer({canvas:$('preview'),antialias:true,alpha:true});PV.r.setPixelRatio(Math.min(2,devicePixelRatio));
+  PV.scene=new THREE.Scene();PV.scene.add(new THREE.HemisphereLight(0xeef4ff,0x445566,.95));const dl=new THREE.DirectionalLight(0xffffff,.75);dl.position.set(4,6,3);PV.scene.add(dl);
+  PV.cam=new THREE.PerspectiveCamera(30,2,.1,3000);
+  PV.disc=new THREE.Mesh(new THREE.CircleGeometry(1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.55}));PV.scene.add(PV.disc);
+}
+function pvShow(md,name){
+  pvInit();if(PV.obj)PV.scene.remove(PV.obj);
+  const gH=-Math.min(...md.contacts.filter(c=>c.kind==='gear').map(c=>c.p.y)),o=new THREE.Group(),c=md.root.clone();
+  c.position.set(0,gH,0);c.quaternion.identity();c.traverse(x=>{if(x.isSprite)x.visible=false;});o.add(c);PV.obj=o;PV.scene.add(o);
+  const d=Math.max(md.len,md.span);PV.disc.scale.setScalar(md.span*.55);PV.disc.position.y=.02;
+  PV.cam.position.set(d*.74,d*.28+gH*.5,d*.74);PV.cam.lookAt(0,gH*.7,0);$('previewName').textContent=name||'';
+}
+function pvRender(dt){
+  if(!PV.r||!PV.obj||!menuOpen)return;const cv=$('preview'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+  if(cv.width!==Math.round(w*PV.r.getPixelRatio())){PV.r.setSize(w,h,false);PV.cam.aspect=w/h;PV.cam.updateProjectionMatrix();}
+  PV.obj.rotation.y+=dt*.45;PV.r.render(PV.scene,PV.cam);
+}
+async function pvUpdate(){
+  const tok=++PV.token;$('previewMsg').textContent='';
+  if(src==='anim'){const md=getModel(selPlane,selLivery);pvShow(md,DEF[selPlane].name+' · '+DEF[selPlane].liveries[selLivery].n);return;}
+  if(!fgSel.info){$('previewMsg').textContent='Loading aircraft…';return;}
+  const liv=fgSel.info.liveries[fgSel.li]||fgSel.info.liveries[0],key='fg:'+fgSel.path+':'+liv.id;
+  if(!DEF[key]){$('previewMsg').textContent='Loading '+liv.n+' livery…';
+    try{const md=await fgBuild(fgSel.entry,fgSel.info,liv);DEF[key]=fgDef(fgSel.entry,md,liv.n);}catch(e){if(tok===PV.token)$('previewMsg').textContent='Could not load the preview';return;}}
+  if(tok!==PV.token)return;$('previewMsg').textContent='';pvShow(DEF[key].build(),fgSel.entry.n+' · '+liv.n);
+}
 let src='fg';const fgSel={i:Math.max(0,FG_CAT.findIndex(c=>c.dir==='A320')),entry:null,acs:[],vi:0,li:0,info:null,token:0};
-function setSrc(s){src=s;$('srcChips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.src===s)));
+function setSrc(s){src=s;setTimeout(pvUpdate,0);$('srcChips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.src===s)));
   $('fgPanel').hidden=s!=='fg';$('planes').hidden=s==='fg';$('livWrap').hidden=s==='fg';}
 $('srcChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
 const FG_ORDER=[AL,RJ,TP,SP,ML],fgCat=c=>c.c||AL;
@@ -1415,7 +1453,7 @@ function renderFgLiveries(){
   box.innerHTML=info.liveries.map((l,i)=>(!q||l.n.toLowerCase().includes(q))?`<button class="chip" data-l="${i}" aria-pressed="${i===fgSel.li}">${esc(l.n)}</button>`:'').join('')||'<span class="note">No airline matches.</span>';
   $('fgLivCount').textContent='· '+info.liveries.length+' available · selected: '+info.liveries[fgSel.li].n;
   const selC=box.querySelector('[aria-pressed="true"]');if(selC&&!q)box.scrollTop=Math.max(0,selC.offsetTop-box.offsetTop-50);
-  box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{fgSel.li=+b.dataset.l;box.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{fgSel.li=+b.dataset.l;pvUpdate();box.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     $('fgLivCount').textContent='· '+info.liveries.length+' available · selected: '+info.liveries[fgSel.li].n;});
 }
 $('fgLivSearch').addEventListener('input',renderFgLiveries);
@@ -1425,7 +1463,7 @@ function renderFgVars(){
   $('fgVars').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{fgSel.vi=+b.dataset.v;renderFgVars();fgPickVar();});
 }
 async function fgPickType(){
-  const tok=++fgSel.token,e=FG_CAT[fgSel.i];fgSel.entry=e;fgSel.info=null;fgSel.acs=[];fgSel.vi=0;renderFgVars();renderFgLiveries();
+  const tok=++fgSel.token,e=FG_CAT[fgSel.i];fgSel.entry=e;fgSel.info=null;fgSel.acs=[];fgSel.vi=0;renderFgVars();renderFgLiveries();pvUpdate();
   $('fgNote').textContent='Loading versions and liveries from FlightGear…';
   try{const files=await fgTree(e.dir);if(tok!==fgSel.token)return;
     const acs=fgPickAcs(files);
@@ -1437,7 +1475,7 @@ async function fgPickVar(){
   const tok=++fgSel.token,e=fgSel.entry,path=fgSel.acs[fgSel.vi]||fgSel.acs[0];fgSel.info=null;renderFgLiveries();
   try{const info=await fgInfo(e.dir,path);if(tok!==fgSel.token)return;fgSel.info=info;fgSel.path=path;
     let pref=info.liveries.findIndex(l=>/^(Widerøe|SAS|SAS Scandinavian|Norwegian)$/i.test(l.n));fgSel.li=pref<0?0:pref;$('fgLivSearch').value='';renderFgLiveries();
-    $('fgNote').textContent='Models from the FlightGear project: the gear goes up and down, but flaps and spoilers don\'t move on these.';
+    $('fgNote').textContent='Models from the FlightGear project: the gear goes up and down, but flaps and spoilers don\'t move on these.';pvUpdate();
   }catch(err){if(tok===fgSel.token){$('fgNote').textContent='Could not load this version. Try another one.';$('fgLivs').innerHTML='';}}
 }
 renderFgCards();fgPickType();
@@ -1522,7 +1560,7 @@ function frame(now){
     for(let i=0;i<n&&!sim.crashed;i++){if(i%4===0)autopilot(h*4);physicsStep(h);}
     if(Math.hypot(sim.pos.x,sim.pos.z)>40000)rebase();
   } else if(!started){cam.yaw+=dt*.05;}
-  updateModel(dt);updateCamera(dt);updateFx(dt);
+  updateModel(dt);updateCamera(dt);updateFx(dt);pvRender(dt);
   sky.position.copy(camera.position);updateClouds();
   if(!loading)updateTiles();
   renderer.render(scene,camera);
