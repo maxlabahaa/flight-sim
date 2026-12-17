@@ -1266,9 +1266,10 @@ async function fgBuild(entry,info,liv){
   let mains,steer;if(clB.length&&clA.length){if(spread(clA)>spread(clB)){mains=clA;steer=clB;}else{mains=clB;steer=clA;}}else{mains=clA;steer=null;}
   const mainZ=avg(mains,2),ms=spread(mains),mainX=Math.max(.6,mains.filter(p=>Math.abs(p[0])>ms*.5).reduce((s,p,_,arr)=>s+Math.abs(p[0])/arr.length,0)||ms),mainY=lo(mains);
   let steerZ,steerY;const tailWheel=/^(Cub|Spitfire|bf109|A6M2|DH82)$/.test(entry.dir);
-  if(steer&&(tailWheel?avg(steer,2)>mainZ:avg(steer,2)<mainZ)){steerZ=avg(steer,2);steerY=lo(steer);}
+  if(steer&&(tailWheel?avg(steer,2)>mainZ:avg(steer,2)<mainZ)&&Math.abs(avg(steer,2)-mainZ)>len*.12){steerZ=avg(steer,2);steerY=lo(steer);}
   else if(!tailWheel){steerZ=minZ+len*.12;steerY=mainY;}else{steerZ=maxZ-len*.05;steerY=mainY+len*.06;}
-  const tricycle=steerZ<mainZ,cgZ=tricycle?mainZ-.07*(mainZ-steerZ):mainZ+.1*(steerZ-mainZ);
+  // balance point: comfortably ahead of the main wheels on tricycle aircraft (more so on small/light ones), just behind them on tail-draggers
+  const tricycle=steerZ<mainZ,cgF=len<12?.16:len<25?.12:.07,cgZ=tricycle?mainZ-cgF*(mainZ-steerZ):mainZ+.1*(steerZ-mainZ);
   const C=(x,y,z)=>[x,y-cgY,z-cgZ];
   const contacts=[{kind:'gear',p:C(mainX,mainY,mainZ),brake:true},{kind:'gear',p:C(-mainX,mainY,mainZ),brake:true},{kind:'gear',p:C(0,steerY,steerZ),steer:true}];
   const lowC=Math.min(mainY,steerY),thr=hasGear?-1e9:minY+.35*(cgY-minY),bins=11,bl=new Array(bins).fill(null);let tailLow=null,nose=null,topP=null;
@@ -1316,7 +1317,11 @@ function getModel(key,li){
   const mk=key+'|'+li;if(models[mk])return models[mk];
   const def=DEF[key],md=def.build(def.liveries[li]||def.liveries[0]);
   const gc=md.contacts.filter(c=>c.kind==='gear');md.mEff=def.mass/gc.length;
-  for(const c of md.contacts){c.k=md.mEff*G/.14;c.c=2*.55*Math.sqrt(c.k*md.mEff);c.d=0;c.vl=0;if(c.g!==undefined)md.gears[c.g].contact=c;}
+  // each gear leg is sized for the weight it actually carries (~8 cm static compression), so heavily loaded mains don't sink and tip the aircraft
+  const steerC=gc.find(c=>c.steer),mainC=gc.filter(c=>!c.steer),mz=mainC.length?mainC.reduce((s,c)=>s+c.p.z,0)/mainC.length:0;
+  const nShare=steerC&&Math.abs(mz-steerC.p.z)>.1?clamp(mz/(mz-steerC.p.z),.03,.5):1/gc.length;
+  for(const c of md.contacts){const share=c.kind==='gear'?(c.steer?nShare:(1-nShare)/Math.max(1,mainC.length)):1/gc.length,mm=def.mass*share;
+    c.k=mm*G/.08;c.c=2*.6*Math.sqrt(c.k*mm);c.d=0;c.vl=0;if(c.g!==undefined)md.gears[c.g].contact=c;}
   md.gearH=-Math.min(...gc.map(c=>c.p.y));
   const sh=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.4,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-40}));
   sh.scale.set(md.span*.85,1,md.len*.85);md.shadow=sh;
